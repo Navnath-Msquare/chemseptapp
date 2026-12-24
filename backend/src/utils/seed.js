@@ -301,14 +301,16 @@ const seedComprehensiveDatabase = async () => {
       // Seed linked User login
       let userDoc = await User.findOne({ email: emp.email });
       if (!userDoc) {
+        const resolvedRole = rolesMap[emp.roleSlug] || rolesMap['EMPLOYEE'];
         userDoc = await User.create({
           companyId,
           employeeId: empDoc._id,
           name: emp.displayName,
           email: emp.email,
           password: 'Chemsept@2020',
-          roleId: rolesMap[emp.roleSlug]._id,
-          roleName: rolesMap[emp.roleSlug].name,
+          roleId: resolvedRole._id,
+          roleName: resolvedRole.name,
+          roleSlug: resolvedRole.slug,
         });
         empDoc.userId = userDoc._id;
         await empDoc.save();
