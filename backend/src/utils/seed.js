@@ -22,10 +22,11 @@ import { Notice } from '../models/Notice.model.js';
 import { Notification } from '../models/Notification.model.js';
 import { AuditLog } from '../models/AuditLog.model.js';
 import { ENV } from '../config/env.js';
+import { connectMongoWithSrvFallback } from '../config/database.js';
 
 const seedComprehensiveDatabase = async () => {
   try {
-    await mongoose.connect(ENV.MONGODB_URI);
+    await connectMongoWithSrvFallback(ENV.MONGODB_URI);
     console.log('[Seed] Connected to MongoDB database successfully.');
 
     // 1. COMPANY SEEDING
