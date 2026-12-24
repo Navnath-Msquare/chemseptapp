@@ -1,7 +1,7 @@
 import { NativeModules, Platform } from 'react-native';
 
-// --- LIVE / PRODUCTION API URL (Commented out for local dev; uncomment for deployment) ---
-// const LIVE_API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://chemsept-backend.onrender.com/api/v1';
+// --- LIVE / PRODUCTION API URL (Commented out for local dev; set via EAS env for builds) ---
+// const LIVE_API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://chemsept-backend-api.onrender.com/api/v1';
 
 // --- LOCALHOST / LAN API URL (Active for local dev) ---
 const FALLBACK_API_URL = 'http://192.168.5.119:5000/api/v1';
