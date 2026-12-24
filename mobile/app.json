@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "ChemSepT",
+    "slug": "chemsept-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "in.chemsept.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "ChemSepT uses the front camera to capture your face photo for secure attendance verification.",
+        "NSFaceIDUsageDescription": "ChemSepT uses Face ID / Touch ID to verify your registered biometric attendance."
+      }
+    },
+    "android": {
+      "package": "in.chemsept.mobile",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#071324"
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow ChemSepT to access your camera for face attendance verification."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow ChemSepT to use Face ID for biometric attendance verification."
+        }
+      ],
+      "expo-sharing",
+      "expo-font",
+      "expo-status-bar"
+    ]
+  }
+}
