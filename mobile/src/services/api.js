@@ -22,7 +22,7 @@ export const setCustomApiUrl = async (url) => {
 
 const api = axios.create({
   baseURL: DEFAULT_API_URL,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },

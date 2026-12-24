@@ -67,8 +67,12 @@ export const AuthProvider = ({ children }) => {
       password,
     };
 
+    const activeUrl = await getApiBaseUrl();
+    const defaultUrl = getDefaultApiUrl();
+    const loginTimeout = activeUrl.startsWith('https://') ? 45000 : 6000;
+
     try {
-      const res = await api.post('/auth/login', payload, { timeout: 6000 });
+      const res = await api.post('/auth/login', payload, { timeout: loginTimeout });
       if (res.data && res.data.success) {
         return await completeLoginSuccess(res.data.data);
       }
@@ -78,15 +82,13 @@ export const AuthProvider = ({ children }) => {
         return { success: false, message: error.response.data.message };
       }
 
-      const activeUrl = await getApiBaseUrl();
-      const defaultUrl = getDefaultApiUrl();
-
       // If a stale custom LAN IP was previously saved, fall back to the auto-detected server URL
       if (activeUrl !== defaultUrl) {
         try {
+          const retryTimeout = defaultUrl.startsWith('https://') ? 45000 : 6000;
           const retryRes = await api.post('/auth/login', payload, {
             baseURL: defaultUrl,
-            timeout: 6000,
+            timeout: retryTimeout,
             headers: { 'X-Use-Default-Url': '1' },
           });
           if (retryRes.data && retryRes.data.success) {
