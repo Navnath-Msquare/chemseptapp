@@ -333,6 +333,16 @@ export default function DashboardScreen({ navigation }) {
           </View>
           <Text style={styles.actionText}>{isHrAdmin ? 'Staff Khata' : 'My Salary'}</Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.actionItem}
+          onPress={() => navigation.navigate('CompanyInfo')}
+        >
+          <View style={[styles.actionIconBox, { backgroundColor: '#e0f2fe' }]}>
+            <Ionicons name="business" size={26} color="#0369a1" />
+          </View>
+          <Text style={styles.actionText}>Company</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Company Announcements Section */}
@@ -369,16 +379,21 @@ export default function DashboardScreen({ navigation }) {
         </View>
       )}
 
-      {/* Manufacturing & Plant Safety Badge */}
-      <View style={styles.plantInfoCard}>
-        <Ionicons name="shield-checkmark" size={22} color={COLORS.emerald} />
+      {/* Manufacturing & Company Overview Card */}
+      <TouchableOpacity
+        style={styles.plantInfoCard}
+        activeOpacity={0.85}
+        onPress={() => navigation.navigate('CompanyInfo')}
+      >
+        <Ionicons name="business" size={22} color={COLORS.emerald} />
         <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={styles.plantInfoTitle}>MIDC Chakan Plant Operations</Text>
+          <Text style={styles.plantInfoTitle}>ChemSepT™ Engineering Pvt. Ltd.</Text>
           <Text style={styles.plantInfoDesc}>
-            Safety First: Ensure protective equipment compliance on plant floors.
+            ISO 9001:2015 • Pimpri HQ & Nighoje-Kuruli Plant — Tap to view full Company Details
           </Text>
         </View>
-      </View>
+        <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+      </TouchableOpacity>
     </ScrollView>
   );
 }

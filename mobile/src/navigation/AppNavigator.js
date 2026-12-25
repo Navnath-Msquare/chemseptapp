@@ -17,6 +17,7 @@ import LeaveScreen from '../screens/LeaveScreen';
 import NoticeScreen from '../screens/NoticeScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import PayrollScreen from '../screens/PayrollScreen';
+import CompanyInfoScreen from '../screens/CompanyInfoScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -185,6 +186,16 @@ export default function AppNavigator() {
                 headerStyle: { backgroundColor: '#071324' },
                 headerTintColor: '#ffffff',
                 headerTitle: () => <BrandHeaderTitle title="Payroll & Staff Khata" />,
+              }}
+            />
+            <Stack.Screen
+              name="CompanyInfo"
+              component={CompanyInfoScreen}
+              options={{
+                headerShown: true,
+                headerStyle: { backgroundColor: '#071324' },
+                headerTintColor: '#ffffff',
+                headerTitle: () => <BrandHeaderTitle title="Company Information" />,
               }}
             />
           </>

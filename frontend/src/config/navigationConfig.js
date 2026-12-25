@@ -149,6 +149,7 @@ export const getNavigationForRole = (roleSlug, isOwner = false) => {
         title: 'MAIN',
         items: [
           { name: 'HR Dashboard', path: '/hr/dashboard', icon: LayoutDashboard },
+          { name: 'Company Overview', path: '/company', icon: Building2 },
         ],
       },
       {
@@ -235,6 +236,7 @@ export const getNavigationForRole = (roleSlug, isOwner = false) => {
     {
       title: 'COMPANY INFORMATION',
       items: [
+        { name: 'About ChemSepT', path: '/company', icon: Building2 },
         { name: 'Shared Documents', path: '/documents', icon: FileText },
         { name: 'Company Notices', path: '/notices', icon: Megaphone },
         { name: 'Notifications', path: '/notifications', icon: Bell },

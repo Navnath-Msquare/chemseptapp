@@ -33,17 +33,43 @@ const seedComprehensiveDatabase = async () => {
     let company = await Company.findOne({ code: 'CHEMSEPT' });
     if (!company) {
       company = await Company.create({
-        companyName: 'ChemSepT Engineering Solutions Pvt. Ltd.',
+        companyName: 'ChemSepT™ Engineering Pvt. Ltd.',
         code: 'CHEMSEPT',
-        tagline: 'Precision Chemical Separation & Mass Transfer Equipment',
+        tagline: 'Leaders in Separation Technology • Complete Turnkey Solutions',
+        establishedSince: '2015',
+        coreMotto: 'We do right things at right time with best quality at low cost at right time.',
         registrationNumber: 'CIN: U29299MH2021PTC368940',
         gstNumber: '27AABCU9603R1ZM',
-        corporateEmail: 'contact@chemsept.in',
-        phone: '+91 20 6789 4000',
-        website: 'https://www.chemsept.in',
-        officeAddress: 'Tech Tower, Phase 2, Hinjawadi Rajiv Gandhi Infotech Park, Pune, Maharashtra 411057',
-        factoryAddress: 'Plot No. C-44, MIDC Chakan Industrial Area, Phase II, Pune, Maharashtra 410501',
-        description: 'ChemSepT is an engineering leader providing cutting-edge mass transfer, fractional distillation systems, scrubbers, and heat exchangers.',
+        corporateEmail: 'info@chemsept.in',
+        phone: '+91-7972-84-0160',
+        website: 'https://chem-sep-t.vercel.app/',
+        secondaryWebsite: 'https://www.chemsept.in',
+        officeAddress: 'Rama Equator, Office No. 612, Near Finolex Chowk, Morwadi, Pimpri, Pune – 411018',
+        factoryAddress: 'Gate No. 776, Nighoje-Kuruli Road, Pune, Maharashtra – 410501',
+        description:
+          'ChemSepT™ Engineering Pvt. Ltd. is a one-stop Engineering Consultancy offering complete Turn-Key Based Process & Mechanical Engineering Solutions — from Feasibility Studies, Conceptual Engineering, Detailed Design, Project Management, Procurement, and Construction Management to Commissioning, Startup & Operations Support.',
+        certifications: ['ISO 9001:2015', 'ASME', 'EN', 'IS', 'TEMA', 'API', 'PED', 'CE', 'DOSH'],
+        services: [
+          'Basic Engineering Packages (BEP)',
+          'Process Detailed Engineering',
+          'Procurement & Vendor Sourcing',
+          '3D Plant Modeling',
+          'Construction, Erection & Commissioning',
+          'Site Work & Labour Services',
+        ],
+        products: [
+          'Reactors & Blenders (Jacketed, Limpet, Agitators)',
+          'Evaporators (Falling Film, Forced Circulation, Multi Effect, Wiped Film)',
+          'Distillation Columns & Auxiliary Equipment',
+          'Heat Exchangers, Condensers & Reboilers',
+          'Pressure Vessels, Storage Tanks & Industrial Scrubbers',
+          'Dryers (Spray, Flash, Rotary, Fluidised Bed, Paddle, Thin Film)',
+        ],
+        industries: [
+          'Petroleum (Used Oil Refining, Lube Oil Blending)',
+          'Pharma (Mobile/Super Skids, Liquid Oral, Herbal Extract)',
+          'Chemical (Ethyl Acetate Plants, Methanol Recovery)',
+        ],
         policies: [
           { title: 'Factory Health, Safety & Hazchem Safety Guidelines 2026', content: 'Standard operating safety compliance for reactor and solvent handling bays.' },
           { title: 'Working Hours & Biometric Punch Policy', content: '09:00 AM shift start with a 15-minute grace period.' }

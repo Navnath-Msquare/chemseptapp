@@ -14,16 +14,32 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { COLORS } from '../config/constants';
-import { getApiBaseUrl, setCustomApiUrl } from '../services/api';
+import api, { getApiBaseUrl, setCustomApiUrl } from '../services/api';
 
 export default function ProfileScreen({ navigation }) {
   const { user, logout } = useAuth();
   const [currentApiUrl, setCurrentApiUrl] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
   const [newUrl, setNewUrl] = useState('');
+  const [companyInfo, setCompanyInfo] = useState({
+    companyName: 'ChemSepT™ Engineering Pvt. Ltd.',
+    officeAddress: 'Rama Equator, Office No. 612, Near Finolex Chowk, Morwadi, Pimpri, Pune – 411018',
+    factoryAddress: 'Gate No. 776, Nighoje-Kuruli Road, Pune, Maharashtra – 410501',
+    phone: '+91-7972-84-0160',
+    corporateEmail: 'info@chemsept.in',
+    website: 'https://chem-sep-t.vercel.app/',
+  });
 
   useEffect(() => {
     loadServer();
+    api
+      .get('/company/profile')
+      .then((r) => {
+        if (r.data?.success && r.data.data) {
+          setCompanyInfo((prev) => ({ ...prev, ...r.data.data }));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const loadServer = async () => {
@@ -86,21 +102,45 @@ export default function ProfileScreen({ navigation }) {
       {/* Organization Details */}
       <Text style={styles.sectionHeader}>Work Profile & Organization</Text>
       <View style={styles.infoCard}>
-        <View style={styles.infoRow}>
-          <Ionicons name="business-outline" size={18} color="#64748b" />
+        <TouchableOpacity
+          style={styles.infoRow}
+          onPress={() => navigation?.navigate?.('CompanyInfo')}
+        >
+          <Ionicons name="business-outline" size={18} color="#0284c7" />
           <View style={styles.infoTextWrap}>
-            <Text style={styles.infoLabel}>Company</Text>
-            <Text style={styles.infoValue}>ChemSepT Engineering Solutions Pvt. Ltd.</Text>
+            <Text style={styles.infoLabel}>Company (Tap for Full Overview & Services)</Text>
+            <Text style={styles.infoValue}>{companyInfo.companyName}</Text>
           </View>
-        </View>
+          <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+        </TouchableOpacity>
 
         <View style={styles.divider} />
 
         <View style={styles.infoRow}>
           <Ionicons name="location-outline" size={18} color="#64748b" />
           <View style={styles.infoTextWrap}>
-            <Text style={styles.infoLabel}>Facility / Plant</Text>
-            <Text style={styles.infoValue}>Plot No. C-44, MIDC Chakan Phase II, Pune</Text>
+            <Text style={styles.infoLabel}>Head Office & Manufacturing Plant</Text>
+            <Text style={styles.infoValue}>
+              HQ: {companyInfo.officeAddress}
+            </Text>
+            <Text style={[styles.infoValue, { marginTop: 4, color: '#334155', fontSize: 12 }]}>
+              Plant: {companyInfo.factoryAddress}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.infoRow}>
+          <Ionicons name="call-outline" size={18} color="#64748b" />
+          <View style={styles.infoTextWrap}>
+            <Text style={styles.infoLabel}>Support Contact & Website</Text>
+            <Text style={styles.infoValue}>
+              {companyInfo.phone} • {companyInfo.corporateEmail}
+            </Text>
+            <Text style={[styles.infoValue, { color: '#0284c7', fontSize: 12 }]}>
+              {companyInfo.website}
+            </Text>
           </View>
         </View>
 
@@ -110,7 +150,7 @@ export default function ProfileScreen({ navigation }) {
           <Ionicons name="time-outline" size={18} color="#64748b" />
           <View style={styles.infoTextWrap}>
             <Text style={styles.infoLabel}>Timezone</Text>
-            <Text style={styles.infoValue}>India</Text>
+            <Text style={styles.infoValue}>Asia/Kolkata (IST)</Text>
           </View>
         </View>
       </View>
