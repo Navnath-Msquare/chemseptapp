@@ -192,15 +192,23 @@ export default function ReportsAnalytics() {
       // 1. Live Daily Attendance Report
       if (dailyRes.status === 'fulfilled' && dailyRes.value?.data?.success) {
         const reg = dailyRes.value.data.data;
-        const staffRows = (reg.staff || []).map((s) => ({
+        const staffList = reg.employees || reg.staff || [];
+        const staffRows = staffList.map((s) => ({
           'Emp Code': s.employeeCode || '-',
           'Employee Name': s.displayName || '-',
           'Department': s.department || 'Operations',
           'Designation': s.designation || 'Staff',
-          'Pay Basis': s.salaryType || 'Monthly',
-          'Punch In': s.punchInTime ? new Date(s.punchInTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '-',
-          'Punch Out': s.punchOutTime ? new Date(s.punchOutTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '-',
-          'Hours Worked': s.workingHoursLabel || '0h 0m',
+          'Punch In': s.attendance?.checkInTime
+            ? new Date(s.attendance.checkInTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+            : s.punchInTime
+              ? new Date(s.punchInTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+              : '-',
+          'Punch Out': s.attendance?.checkOutTime
+            ? new Date(s.attendance.checkOutTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+            : s.punchOutTime
+              ? new Date(s.punchOutTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+              : '-',
+          'Hours Worked': s.attendance?.totalWorkingHours || s.workingHoursLabel || '0h 0m',
           'Status': s.status || 'Absent',
         }));
 
@@ -211,12 +219,12 @@ export default function ReportsAnalytics() {
             ...updatedList[attIdx],
             isLive: true,
             kpis: [
-              { label: 'Total Active Staff', value: `${sums.totalStaff || staffRows.length} Staff`, change: `Live Register (${reg.dateString})` },
-              { label: 'Present / Late', value: `${sums.present || 0} Staff`, change: `${sums.halfDay || 0} Half Day` },
-              { label: 'On Leave / Absent', value: `${(sums.onLeave || 0) + (sums.absent || 0)} Staff`, change: `${sums.onLeave || 0} Leave • ${sums.absent || 0} Absent` },
+              { label: 'Total Active Staff', value: `${sums.totalStaff || staffRows.length} Staff`, change: `Live Register (${reg.displayDate || reg.date})` },
+              { label: 'Present / Late', value: `${sums.presentCount ?? sums.present ?? 0} Staff`, change: `${sums.halfDayCount ?? sums.halfDay ?? 0} Half Day` },
+              { label: 'On Leave / Absent', value: `${(sums.onLeaveCount ?? sums.onLeave ?? 0) + (sums.absentCount ?? sums.absent ?? 0)} Staff`, change: `${sums.onLeaveCount ?? sums.onLeave ?? 0} Leave • ${sums.absentCount ?? sums.absent ?? 0} Absent` },
               { label: 'Attendance Source', value: 'Live MongoDB', change: 'Synced Today' },
             ],
-            headers: ['Emp Code', 'Employee Name', 'Department', 'Designation', 'Pay Basis', 'Punch In', 'Punch Out', 'Hours Worked', 'Status'],
+            headers: ['Emp Code', 'Employee Name', 'Department', 'Designation', 'Punch In', 'Punch Out', 'Hours Worked', 'Status'],
             data: staffRows,
           };
         }
