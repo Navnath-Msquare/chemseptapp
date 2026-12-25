@@ -146,6 +146,8 @@ router.post('/attendance/punch', authenticateUser, attendancePhotoUpload, (req, 
   return attCtrl.checkIn(req, res);
 });
 router.get('/attendance/my-status', authenticateUser, attCtrl.getMyPunchStatus);
+router.get('/attendance/daily-register', authenticateUser, authorizeRoles('OWNER', 'MANAGER', 'HR_ADMIN'), attCtrl.getDailyRegister);
+router.post('/attendance/mark', authenticateUser, authorizeRoles('OWNER', 'MANAGER', 'HR_ADMIN'), attCtrl.markEmployeeAttendance);
 router.get('/attendance/monthly', authenticateUser, attCtrl.getMonthlyAttendance);
 router.get('/attendance', authenticateUser, attCtrl.getAttendanceLogs);
 router.post('/attendance/toggle-sunday-duty', authenticateUser, attCtrl.toggleSundayDuty);

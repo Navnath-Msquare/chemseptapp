@@ -10,6 +10,7 @@ import {
   Alert,
   Modal,
   Platform,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -47,6 +48,16 @@ export default function AttendanceScreen({ route }) {
   const [teamLogs, setTeamLogs] = useState([]);
   const [inspectLog, setInspectLog] = useState(null);
 
+  // PagarBook-style Daily Staff Register states (HR / Owner / Manager)
+  const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const [registerDate, setRegisterDate] = useState(todayIst);
+  const [dailyRegister, setDailyRegister] = useState(null);
+  const [registerLoading, setRegisterLoading] = useState(false);
+  const [registerSearch, setRegisterSearch] = useState('');
+  const [registerFilter, setRegisterFilter] = useState('ALL'); // 'ALL' | 'Present' | 'Absent' | 'Half Day' | 'On Leave'
+  const [markTargetEmp, setMarkTargetEmp] = useState(null);
+  const [markingAction, setMarkingAction] = useState(false);
+
   // Face camera state
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraModalVisible, setCameraModalVisible] = useState(false);
@@ -78,6 +89,55 @@ export default function AttendanceScreen({ route }) {
   const loadApiOrigin = async () => {
     const base = await getApiBaseUrl();
     setApiOrigin(base.replace(/\/api\/v1\/?$/, ''));
+  };
+
+  const fetchDailyRegister = async (targetDate = registerDate) => {
+    if (!isHrAdmin) return;
+    try {
+      setRegisterLoading(true);
+      const res = await api.get(`/attendance/daily-register?date=${targetDate}`);
+      if (res.data?.success) {
+        setDailyRegister(res.data.data);
+      }
+    } catch (e) {
+      console.warn('Daily register fetch err', e.message);
+    } finally {
+      setRegisterLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isHrAdmin) {
+      fetchDailyRegister(registerDate);
+    }
+  }, [registerDate, isHrAdmin]);
+
+  const shiftRegisterDate = (deltaDays) => {
+    const dt = new Date(`${registerDate}T12:00:00.000+05:30`);
+    dt.setDate(dt.getDate() + deltaDays);
+    setRegisterDate(dt.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
+  };
+
+  const handleMarkStaffAttendance = async (emp, action) => {
+    try {
+      setMarkingAction(true);
+      const res = await api.post('/attendance/mark', {
+        employeeId: emp._id,
+        date: registerDate,
+        action,
+      });
+      if (res.data?.success) {
+        setMarkTargetEmp(null);
+        await fetchDailyRegister(registerDate);
+        await fetchAttendanceData();
+      } else {
+        Alert.alert('Error', res.data?.message || 'Could not update attendance.');
+      }
+    } catch (err) {
+      Alert.alert('Attendance Error', err.response?.data?.message || err.message || 'Failed to update attendance.');
+    } finally {
+      setMarkingAction(false);
+    }
   };
 
   const fetchAttendanceData = async () => {
@@ -378,7 +438,7 @@ export default function AttendanceScreen({ route }) {
             onPress={() => setViewMode('TEAM')}
           >
             <Text style={[styles.segmentText, viewMode === 'TEAM' && styles.segmentTextActive]} numberOfLines={1}>
-              All Logs ({teamLogs.length})
+              Daily Staff
             </Text>
           </TouchableOpacity>
         )}
@@ -408,75 +468,232 @@ export default function AttendanceScreen({ route }) {
         />
       ) : isHrAdmin && viewMode === 'TEAM' ? (
         <View>
-          <View style={styles.teamHeaderRow}>
-            <Text style={styles.historyHeading}>Live Staff Attendance Logs</Text>
-            <TouchableOpacity style={styles.refreshChip} onPress={fetchAttendanceData}>
+          {/* PagarBook-Style Date Switcher */}
+          <View style={styles.dateSwitchBar}>
+            <TouchableOpacity style={styles.dateArrowBtn} onPress={() => shiftRegisterDate(-1)}>
+              <Ionicons name="chevron-back" size={18} color="#0f172a" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.dateCenterBtn}
+              onPress={() => setRegisterDate(todayIst)}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="calendar-outline" size={15} color="#0284c7" />
+              <Text style={styles.dateCenterText} numberOfLines={1}>
+                {dailyRegister?.displayDate || registerDate}
+              </Text>
+              {!dailyRegister?.isToday && (
+                <Text style={styles.todayChipText}>Today</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.dateArrowBtn} onPress={() => shiftRegisterDate(1)}>
+              <Ionicons name="chevron-forward" size={18} color="#0f172a" />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.refreshChip} onPress={() => fetchDailyRegister(registerDate)}>
               <Ionicons name="refresh" size={14} color="#0284c7" />
-              <Text style={styles.refreshChipText}>Refresh</Text>
             </TouchableOpacity>
           </View>
-          {fetching ? (
-            <ActivityIndicator color={COLORS.primaryNavy} style={{ marginTop: 24 }} />
-          ) : teamLogs.length === 0 ? (
-            <View style={styles.noHistoryBox}>
-              <Text style={styles.noHistoryText}>No attendance records found.</Text>
+
+          {/* PagarBook-Style Summary KPI Tiles (Tap to Filter) */}
+          {dailyRegister?.summary && (
+            <View style={styles.dailyKpiRow}>
+              {[
+                { key: 'Present', label: 'Present', val: dailyRegister.summary.presentCount, color: '#15803d', border: '#10b981' },
+                { key: 'Absent', label: 'Absent', val: dailyRegister.summary.absentCount, color: '#b91c1c', border: '#ef4444' },
+                { key: 'Half Day', label: 'Half Day', val: dailyRegister.summary.halfDayCount, color: '#b45309', border: '#f59e0b' },
+                { key: 'On Leave', label: 'Leave', val: dailyRegister.summary.onLeaveCount, color: '#6d28d9', border: '#8b5cf6' },
+              ].map((tile) => {
+                const active = registerFilter === tile.key;
+                return (
+                  <TouchableOpacity
+                    key={tile.key}
+                    style={[
+                      styles.dailyKpiBox,
+                      { borderTopColor: tile.border },
+                      active && { backgroundColor: '#eff6ff', borderColor: '#0284c7' },
+                    ]}
+                    onPress={() => setRegisterFilter(active ? 'ALL' : tile.key)}
+                  >
+                    <Text style={[styles.dailyKpiVal, { color: tile.color }]}>{tile.val}</Text>
+                    <Text style={styles.dailyKpiLbl} numberOfLines={1}>{tile.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
-          ) : (
-            teamLogs.map((log, idx) => (
-              <TouchableOpacity
-                key={log._id || idx}
-                style={styles.historyRow}
-                onPress={() => (log.checkInSelfie || log.checkOutSelfie) && setInspectLog(log)}
-                activeOpacity={log.checkInSelfie || log.checkOutSelfie ? 0.75 : 1}
-              >
-                <View style={styles.historyLeft}>
-                  {log.checkInSelfie ? (
-                    <Image source={{ uri: toMediaUrl(log.checkInSelfie) }} style={styles.historyAvatar} />
-                  ) : (
-                    <View style={styles.historyAvatarPlaceholder}>
-                      <Ionicons
-                        name={log.biometricVerified ? 'finger-print' : 'person-outline'}
-                        size={18}
-                        color={log.biometricVerified ? '#4f46e5' : '#64748b'}
-                      />
+          )}
+
+          {/* Search + Reports Shortcut */}
+          <View style={styles.registerControlRow}>
+            <View style={styles.registerSearchWrap}>
+              <Ionicons name="search-outline" size={16} color="#64748b" />
+              <TextInput
+                style={styles.registerSearchInput}
+                placeholder="Search staff name, code, dept..."
+                placeholderTextColor="#94a3b8"
+                value={registerSearch}
+                onChangeText={setRegisterSearch}
+                autoCapitalize="none"
+              />
+            </View>
+            <TouchableOpacity style={styles.reportsBtn} onPress={() => setViewMode('MONTHLY')}>
+              <Ionicons name="document-text-outline" size={15} color="#ffffff" />
+              <Text style={styles.reportsBtnText}>Reports</Text>
+            </TouchableOpacity>
+          </View>
+
+          {registerFilter !== 'ALL' && (
+            <TouchableOpacity style={styles.clearFilterPill} onPress={() => setRegisterFilter('ALL')}>
+              <Text style={styles.clearFilterText}>Showing: {registerFilter} • Tap to show All</Text>
+            </TouchableOpacity>
+          )}
+
+          {registerLoading ? (
+            <ActivityIndicator color={COLORS.primaryNavy} style={{ marginTop: 24 }} />
+          ) : (() => {
+            const list = (dailyRegister?.employees || []).filter((emp) => {
+              const q = registerSearch.trim().toLowerCase();
+              const matchesSearch =
+                !q ||
+                emp.displayName?.toLowerCase().includes(q) ||
+                emp.employeeCode?.toLowerCase().includes(q) ||
+                emp.department?.toLowerCase().includes(q);
+              const matchesFilter = registerFilter === 'ALL' || emp.status === registerFilter;
+              return matchesSearch && matchesFilter;
+            });
+
+            if (list.length === 0) {
+              return (
+                <View style={styles.noHistoryBox}>
+                  <Text style={styles.noHistoryText}>No matching staff attendance found for this date.</Text>
+                </View>
+              );
+            }
+
+            return list.map((emp) => {
+              const att = emp.attendance;
+              const hasIn = Boolean(att?.checkInTime);
+              const hasOut = Boolean(att?.checkOutTime);
+              const avatarUri = toMediaUrl(att?.checkInSelfie || emp.profilePhoto);
+              const stBadge =
+                emp.status === 'Present'
+                  ? { bg: '#dcfce7', text: '#15803d' }
+                  : emp.status === 'Half Day'
+                    ? { bg: '#fef3c7', text: '#b45309' }
+                    : emp.status === 'On Leave'
+                      ? { bg: '#f3e8ff', text: '#6d28d9' }
+                      : emp.status === 'Weekly Off'
+                        ? { bg: '#f1f5f9', text: '#64748b' }
+                        : { bg: '#fee2e2', text: '#b91c1c' };
+
+              return (
+                <View key={emp._id} style={styles.registerCard}>
+                  <TouchableOpacity
+                    style={styles.registerTopRow}
+                    onPress={() => setMarkTargetEmp(emp)}
+                    activeOpacity={0.8}
+                  >
+                    {avatarUri ? (
+                      <Image source={{ uri: avatarUri }} style={styles.historyAvatar} />
+                    ) : (
+                      <View style={styles.historyAvatarPlaceholder}>
+                        <Text style={styles.empInitialText}>
+                          {emp.displayName?.[0]?.toUpperCase() || 'E'}
+                        </Text>
+                      </View>
+                    )}
+
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.historyDate} numberOfLines={1}>
+                        {emp.displayName} ({emp.employeeCode})
+                      </Text>
+                      <Text style={styles.historySub} numberOfLines={1}>
+                        {emp.department} • {emp.designation}
+                      </Text>
+                      {att?.checkInTime ? (
+                        <Text style={styles.verifySub} numberOfLines={1}>
+                          In: {formatShortTime(att.checkInFormatted, att.checkInTime)} • Out:{' '}
+                          {hasOut ? formatShortTime(att.checkOutFormatted, att.checkOutTime) : 'Active'}
+                          {att.totalWorkingHours ? ` • ${att.totalWorkingHours}` : ''}
+                          {att.isLate ? ` • +${att.lateMinutes}m` : ''}
+                        </Text>
+                      ) : (
+                        <Text style={[styles.verifySub, { color: '#64748b' }]}>
+                          {emp.status === 'On Leave'
+                            ? emp.leave?.leaveType || 'Approved Leave'
+                            : emp.status === 'Weekly Off'
+                              ? 'Sunday Weekly Off'
+                              : 'Not punched in yet'}
+                        </Text>
+                      )}
                     </View>
-                  )}
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.historyDate} numberOfLines={1}>
-                      {log.employeeId?.displayName || 'Staff Member'} ({log.employeeId?.employeeCode || 'EMP'})
-                    </Text>
-                    <Text style={styles.historySub}>
-                      {log.dateString || (log.date ? new Date(log.date).toLocaleDateString() : '')} • In:{' '}
-                      {formatShortTime(log.checkInFormatted, log.checkInTime)} • Out:{' '}
-                      {log.checkOutTime ? formatShortTime(log.checkOutFormatted, log.checkOutTime) : 'Active'}
-                    </Text>
-                    <Text style={styles.verifySub}>
-                      {log.checkInSelfie || log.checkOutSelfie
-                        ? `Face Verified${log.faceMatchScore ? ` (${log.faceMatchScore}% Match)` : ''} • Tap to inspect`
-                        : log.biometricVerified
-                          ? 'Device Biometric Verified'
-                          : log.verificationMethod || 'Biometric Gate'}
-                    </Text>
+
+                    <View style={[styles.statusBadge, { backgroundColor: stBadge.bg }]}>
+                      <Text style={[styles.statusBadgeText, { color: stBadge.text }]}>{emp.status}</Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  {/* Quick PagarBook-style Inline Actions */}
+                  <View style={styles.registerActionRow}>
+                    <TouchableOpacity
+                      style={[styles.regQuickBtn, { backgroundColor: hasIn ? '#f1f5f9' : '#dcfce7' }]}
+                      onPress={() => handleMarkStaffAttendance(emp, 'PUNCH_IN')}
+                      disabled={markingAction}
+                    >
+                      <Ionicons name="enter-outline" size={13} color={hasIn ? '#64748b' : '#15803d'} />
+                      <Text style={[styles.regQuickText, { color: hasIn ? '#64748b' : '#15803d' }]}>
+                        Punch In
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.regQuickBtn, { backgroundColor: hasIn && !hasOut ? '#dbeafe' : '#f1f5f9' }]}
+                      onPress={() => handleMarkStaffAttendance(emp, 'PUNCH_OUT')}
+                      disabled={markingAction}
+                    >
+                      <Ionicons name="exit-outline" size={13} color={hasIn && !hasOut ? '#1d4ed8' : '#64748b'} />
+                      <Text style={[styles.regQuickText, { color: hasIn && !hasOut ? '#1d4ed8' : '#64748b' }]}>
+                        Punch Out
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.regQuickBtn, { backgroundColor: '#fef3c7' }]}
+                      onPress={() => handleMarkStaffAttendance(emp, 'Half Day')}
+                      disabled={markingAction}
+                    >
+                      <Text style={[styles.regQuickText, { color: '#b45309' }]}>Half Day</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.regQuickBtn, { backgroundColor: '#0a192f' }]}
+                      onPress={() => setMarkTargetEmp(emp)}
+                    >
+                      <Text style={[styles.regQuickText, { color: '#ffffff' }]}>More</Text>
+                    </TouchableOpacity>
+
+                    {(att?.checkInSelfie || att?.checkOutSelfie) && (
+                      <TouchableOpacity
+                        style={[styles.regSelfieIconBtn]}
+                        onPress={() =>
+                          setInspectLog({
+                            ...att,
+                            dateString: registerDate,
+                            employeeId: {
+                              displayName: emp.displayName,
+                              employeeCode: emp.employeeCode,
+                              faceReferencePhoto: emp.faceReferencePhoto,
+                            },
+                          })
+                        }
+                      >
+                        <Ionicons name="camera" size={14} color="#0284c7" />
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </View>
-                <View
-                  style={[
-                    styles.statusBadge,
-                    { backgroundColor: log.isLate ? '#fef3c7' : log.status === 'Present' ? '#dcfce7' : '#fee2e2' },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statusBadgeText,
-                      { color: log.isLate ? '#b45309' : log.status === 'Present' ? '#15803d' : '#b91c1c' },
-                    ]}
-                  >
-                    {log.isLate ? `+${log.lateMinutes}m` : log.status || 'Present'}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            ))
-          )}
+              );
+            });
+          })()}
         </View>
       ) : (
         <>
@@ -811,6 +1028,84 @@ export default function AttendanceScreen({ route }) {
                 </View>
               )}
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* PagarBook-Style Staff Mark / Punch Action Sheet Modal */}
+      <Modal
+        visible={Boolean(markTargetEmp)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => !markingAction && setMarkTargetEmp(null)}
+      >
+        <View style={styles.markSheetOverlay}>
+          <View style={styles.markSheetCard}>
+            <View style={styles.markSheetHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.markSheetTitle}>{markTargetEmp?.displayName}</Text>
+                <Text style={styles.markSheetSub}>
+                  {markTargetEmp?.employeeCode} • {markTargetEmp?.department} • {dailyRegister?.displayDate || registerDate}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => !markingAction && setMarkTargetEmp(null)}
+                style={styles.markCloseBtn}
+              >
+                <Ionicons name="close" size={20} color="#475569" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.markPunchRow}>
+              <TouchableOpacity
+                style={[styles.markBigBtn, { backgroundColor: '#dcfce7', borderColor: '#86efac' }]}
+                onPress={() => handleMarkStaffAttendance(markTargetEmp, 'PUNCH_IN')}
+                disabled={markingAction}
+              >
+                <Ionicons name="enter-outline" size={20} color="#15803d" />
+                <Text style={[styles.markBigBtnText, { color: '#15803d' }]}>Punch In</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.markBigBtn, { backgroundColor: '#dbeafe', borderColor: '#93c5fd' }]}
+                onPress={() => handleMarkStaffAttendance(markTargetEmp, 'PUNCH_OUT')}
+                disabled={markingAction}
+              >
+                <Ionicons name="exit-outline" size={20} color="#1d4ed8" />
+                <Text style={[styles.markBigBtnText, { color: '#1d4ed8' }]}>Punch Out</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.markSectionLbl}>Mark Day Status</Text>
+            <View style={styles.markStatusRow}>
+              <TouchableOpacity
+                style={[styles.markStatusBtn, { backgroundColor: '#10b981' }]}
+                onPress={() => handleMarkStaffAttendance(markTargetEmp, 'Present')}
+                disabled={markingAction}
+              >
+                <Text style={styles.markStatusText}>Present</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.markStatusBtn, { backgroundColor: '#f59e0b' }]}
+                onPress={() => handleMarkStaffAttendance(markTargetEmp, 'Half Day')}
+                disabled={markingAction}
+              >
+                <Text style={styles.markStatusText}>Half Day</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.markStatusBtn, { backgroundColor: '#ef4444' }]}
+                onPress={() => handleMarkStaffAttendance(markTargetEmp, 'Absent')}
+                disabled={markingAction}
+              >
+                <Text style={styles.markStatusText}>Absent</Text>
+              </TouchableOpacity>
+            </View>
+
+            {markingAction && (
+              <ActivityIndicator color={COLORS.primaryNavy} style={{ marginTop: 12 }} />
+            )}
           </View>
         </View>
       </Modal>
@@ -1470,4 +1765,191 @@ const styles = StyleSheet.create({
     color: '#334155',
     marginTop: 5,
   },
+  dateSwitchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 10,
+    gap: 6,
+  },
+  dateArrowBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  dateCenterBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+  },
+  dateCenterText: { fontSize: 13, fontWeight: '800', color: '#0f172a' },
+  todayChipText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#0284c7',
+    backgroundColor: '#e0f2fe',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  dailyKpiRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginBottom: 10,
+  },
+  dailyKpiBox: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 6,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderTopWidth: 3,
+    alignItems: 'center',
+  },
+  dailyKpiVal: { fontSize: 17, fontWeight: '900' },
+  dailyKpiLbl: { fontSize: 10, fontWeight: '700', color: '#64748b', marginTop: 2 },
+  registerControlRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+  },
+  registerSearchWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    paddingHorizontal: 10,
+    height: 42,
+    gap: 6,
+  },
+  registerSearchInput: { flex: 1, fontSize: 13, color: '#0f172a' },
+  reportsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#0a192f',
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    height: 42,
+  },
+  reportsBtnText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
+  clearFilterPill: {
+    backgroundColor: '#e0f2fe',
+    borderRadius: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    marginBottom: 10,
+    alignSelf: 'flex-start',
+  },
+  clearFilterText: { fontSize: 11, fontWeight: '700', color: '#0284c7' },
+  registerCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 9,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  registerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  empInitialText: { fontSize: 15, fontWeight: '800', color: '#0f172a' },
+  registerActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+    paddingTop: 9,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  regQuickBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+  },
+  regQuickText: { fontSize: 10, fontWeight: '800' },
+  regSelfieIconBtn: {
+    width: 30,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#e0f2fe',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  markSheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'flex-end',
+  },
+  markSheetCard: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+  },
+  markSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  markSheetTitle: { fontSize: 17, fontWeight: '900', color: '#0f172a' },
+  markSheetSub: { fontSize: 11, color: '#64748b', marginTop: 2 },
+  markCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  markPunchRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  markBigBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  markBigBtnText: { fontSize: 13, fontWeight: '800' },
+  markSectionLbl: { fontSize: 11, fontWeight: '800', color: '#64748b', marginBottom: 8, textTransform: 'uppercase' },
+  markStatusRow: { flexDirection: 'row', gap: 8 },
+  markStatusBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  markStatusText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
 });

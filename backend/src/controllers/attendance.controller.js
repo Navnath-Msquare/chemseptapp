@@ -807,6 +807,327 @@ export const getMonthlyAttendance = async (req, res) => {
   }
 };
 
+export const getDailyRegister = async (req, res) => {
+  try {
+    const { companyId } = req.user;
+    if (!isExecutiveOrHrUser(req.user)) {
+      return ApiResponse.error(res, 'Forbidden: Only HR, Manager, or Owner can view staff daily register.', [], 403);
+    }
+
+    const { istDateStr: todayIstStr } = getIndianDateRange();
+    const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : todayIstStr;
+    const targetStart = new Date(`${dateStr}T00:00:00.000+05:30`);
+    const targetEnd = new Date(`${dateStr}T23:59:59.999+05:30`);
+    const isSunday = targetStart.getDay() === 0;
+    const displayDate = targetStart.toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      weekday: 'short',
+    });
+
+    const [employees, logs, leaves] = await Promise.all([
+      Employee.find({ companyId, isDeleted: false })
+        .populate('departmentId', 'name code')
+        .populate('designationId', 'title')
+        .sort({ displayName: 1 }),
+      Attendance.find({
+        companyId,
+        $or: [
+          { dateString: dateStr },
+          { date: { $gte: targetStart, $lte: targetEnd } },
+        ],
+      }),
+      Leave.find({
+        companyId,
+        status: 'Approved',
+        startDate: { $lte: targetEnd },
+        endDate: { $gte: targetStart },
+      }),
+    ]);
+
+    const logByEmp = new Map();
+    for (const log of logs) {
+      if (log.employeeId) logByEmp.set(log.employeeId.toString(), log);
+    }
+
+    const leaveByEmp = new Map();
+    for (const lv of leaves) {
+      if (!lv.employeeId) continue;
+      const startStr = toIstDateString(lv.startDate);
+      const endStr = toIstDateString(lv.endDate);
+      if (startStr && endStr && dateStr >= startStr && dateStr <= endStr) {
+        leaveByEmp.set(lv.employeeId.toString(), lv);
+      }
+    }
+
+    let presentCount = 0;
+    let halfDayCount = 0;
+    let absentCount = 0;
+    let onLeaveCount = 0;
+    let lateCount = 0;
+    let checkedOutCount = 0;
+
+    const registerEmployees = employees.map((emp) => {
+      const eid = emp._id.toString();
+      const log = logByEmp.get(eid) || null;
+      const lv = leaveByEmp.get(eid) || null;
+
+      let status = isSunday ? 'Weekly Off' : 'Absent';
+      if (log) {
+        status = log.status || 'Present';
+      } else if (lv) {
+        status = lv.isHalfDay || lv.leaveType === 'Half Day' ? 'Half Day' : 'On Leave';
+      }
+
+      if (status === 'Present') presentCount += 1;
+      else if (status === 'Half Day') halfDayCount += 1;
+      else if (status === 'On Leave') onLeaveCount += 1;
+      else if (status === 'Absent') absentCount += 1;
+
+      if (log?.isLate) lateCount += 1;
+      if (log?.checkOutTime) checkedOutCount += 1;
+
+      return {
+        _id: emp._id,
+        displayName: emp.displayName,
+        employeeCode: emp.employeeCode,
+        officialEmail: emp.officialEmail,
+        department: emp.departmentId?.name || 'Operations',
+        designation: emp.designationId?.title || 'Staff',
+        profilePhoto: emp.faceReferencePhoto || emp.profilePhoto || null,
+        faceReferencePhoto: emp.faceReferencePhoto || null,
+        empStatus: emp.status,
+        status,
+        attendance: log
+          ? {
+              _id: log._id,
+              checkInTime: log.checkInTime,
+              checkOutTime: log.checkOutTime,
+              checkInFormatted: log.checkInFormatted,
+              checkOutFormatted: log.checkOutFormatted,
+              totalWorkingMinutes: log.totalWorkingMinutes || 0,
+              totalWorkingHours: log.totalWorkingHours || '',
+              isLate: Boolean(log.isLate),
+              lateMinutes: log.lateMinutes || 0,
+              verificationMethod: log.verificationMethod || 'Biometric Gate',
+              punchSource: log.punchSource || 'Web Portal',
+              faceVerified: Boolean(log.faceVerified),
+              faceMatchScore: log.faceMatchScore ?? null,
+              biometricVerified: Boolean(log.biometricVerified),
+              checkInSelfie: log.checkInSelfie || null,
+              checkOutSelfie: log.checkOutSelfie || null,
+            }
+          : null,
+        leave: lv
+          ? {
+              leaveType: lv.leaveType,
+              halfDaySession: lv.halfDaySession || '',
+            }
+          : null,
+      };
+    });
+
+    return ApiResponse.success(res, 'Daily attendance register fetched', {
+      date: dateStr,
+      displayDate,
+      isToday: dateStr === todayIstStr,
+      isSunday,
+      summary: {
+        totalStaff: registerEmployees.length,
+        presentCount,
+        halfDayCount,
+        absentCount,
+        onLeaveCount,
+        lateCount,
+        checkedOutCount,
+      },
+      employees: registerEmployees,
+    });
+  } catch (error) {
+    return ApiResponse.error(res, error.message, [], 500);
+  }
+};
+
+export const markEmployeeAttendance = async (req, res) => {
+  try {
+    const { companyId } = req.user;
+    if (!isExecutiveOrHrUser(req.user)) {
+      return ApiResponse.error(res, 'Forbidden: Only HR, Manager, or Owner can mark staff attendance.', [], 403);
+    }
+
+    const { employeeId, date, action } = req.body || {};
+    const validActions = ['PUNCH_IN', 'PUNCH_OUT', 'Present', 'Half Day', 'Absent'];
+    if (!employeeId || !validActions.includes(action)) {
+      return ApiResponse.error(res, 'Valid employeeId and action (PUNCH_IN, PUNCH_OUT, Present, Half Day, Absent) are required.', [], 400);
+    }
+
+    const emp = await Employee.findOne({ _id: employeeId, companyId, isDeleted: false });
+    if (!emp) {
+      return ApiResponse.error(res, 'Employee not found', [], 404);
+    }
+
+    const { now, istDateStr, shiftStart, istFormattedTime } = getIndianDateRange();
+    const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : istDateStr;
+    const isToday = dateStr === istDateStr;
+    const dayStart = new Date(`${dateStr}T00:00:00.000+05:30`);
+    const dayEnd = new Date(`${dateStr}T23:59:59.999+05:30`);
+
+    const actionTime = isToday ? now : new Date(`${dateStr}T09:00:00.000+05:30`);
+    const formattedActionTime = actionTime.toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+
+    let record = await Attendance.findOne({
+      companyId,
+      employeeId: emp._id,
+      $or: [
+        { dateString: dateStr },
+        { date: { $gte: dayStart, $lte: dayEnd } },
+      ],
+    });
+
+    if (action === 'PUNCH_OUT') {
+      if (!record || !record.checkInTime) {
+        return ApiResponse.error(res, `${emp.displayName} has not punched in on ${dateStr} yet. Punch In first.`, [], 400);
+      }
+      const outTime = isToday ? now : new Date(`${dateStr}T18:00:00.000+05:30`);
+      const outFormatted = outTime.toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+      const totalMins = Math.max(0, Math.round((outTime - new Date(record.checkInTime)) / 60000));
+      const totalHrs = `${Math.floor(totalMins / 60)}h ${totalMins % 60}m`;
+
+      record.checkOutTime = outTime;
+      record.checkOutFormatted = outFormatted;
+      record.totalWorkingMinutes = totalMins;
+      record.totalWorkingHours = totalHrs;
+      if (record.status === 'Absent') record.status = 'Present';
+      await record.save();
+
+      await logAudit({
+        companyId,
+        userId: req.user.id,
+        userName: req.user.name,
+        action: 'UPDATE',
+        module: 'attendance',
+        recordId: record._id,
+        newValue: { employee: emp.displayName, date: dateStr, action, checkOutFormatted: outFormatted },
+        req,
+      });
+
+      return ApiResponse.success(res, `Punch OUT recorded for ${emp.displayName} at ${outFormatted}`, record);
+    }
+
+    if (action === 'Absent') {
+      if (!record) {
+        record = await Attendance.create({
+          companyId,
+          employeeId: emp._id,
+          userId: emp.userId || null,
+          date: dayStart,
+          dateString: dateStr,
+          status: 'Absent',
+          isLate: false,
+          lateMinutes: 0,
+          totalWorkingMinutes: 0,
+          totalWorkingHours: '0h 0m',
+          punchSource: 'Web Portal',
+          verificationMethod: 'Manual / Web',
+        });
+      } else {
+        record.status = 'Absent';
+        record.checkInTime = null;
+        record.checkOutTime = null;
+        record.checkInFormatted = '';
+        record.checkOutFormatted = '';
+        record.isLate = false;
+        record.lateMinutes = 0;
+        record.totalWorkingMinutes = 0;
+        record.totalWorkingHours = '0h 0m';
+        await record.save();
+      }
+
+      await logAudit({
+        companyId,
+        userId: req.user.id,
+        userName: req.user.name,
+        action: 'UPDATE',
+        module: 'attendance',
+        recordId: record._id,
+        newValue: { employee: emp.displayName, date: dateStr, status: 'Absent' },
+        req,
+      });
+
+      return ApiResponse.success(res, `${emp.displayName} marked Absent for ${dateStr}`, record);
+    }
+
+    // PUNCH_IN, Present, or Half Day
+    const targetStatus = action === 'Half Day' ? 'Half Day' : 'Present';
+    const isLate = isToday && action === 'PUNCH_IN' ? now > shiftStart : false;
+    const lateMinutes = isLate ? Math.round((now - shiftStart) / 60000) : 0;
+
+    if (!record) {
+      record = await Attendance.create({
+        companyId,
+        employeeId: emp._id,
+        userId: emp.userId || null,
+        date: dayStart,
+        dateString: dateStr,
+        checkInTime: actionTime,
+        checkInFormatted: formattedActionTime,
+        isLate,
+        lateMinutes,
+        status: targetStatus,
+        punchSource: 'Web Portal',
+        verificationMethod: 'Manual / Web',
+        checkInLocation: { address: `Marked by ${req.user.name} (${req.user.roleSlug || 'HR'})` },
+      });
+    } else {
+      record.status = targetStatus;
+      record.dateString = dateStr;
+      if (!record.checkInTime || action === 'PUNCH_IN') {
+        record.checkInTime = actionTime;
+        record.checkInFormatted = formattedActionTime;
+        record.isLate = isLate;
+        record.lateMinutes = lateMinutes;
+      }
+      if (record.checkOutTime && record.checkInTime) {
+        const totalMins = Math.max(0, Math.round((new Date(record.checkOutTime) - new Date(record.checkInTime)) / 60000));
+        record.totalWorkingMinutes = totalMins;
+        record.totalWorkingHours = `${Math.floor(totalMins / 60)}h ${totalMins % 60}m`;
+      }
+      await record.save();
+    }
+
+    await logAudit({
+      companyId,
+      userId: req.user.id,
+      userName: req.user.name,
+      action: 'UPDATE',
+      module: 'attendance',
+      recordId: record._id,
+      newValue: { employee: emp.displayName, date: dateStr, status: targetStatus, action },
+      req,
+    });
+
+    const msg =
+      action === 'PUNCH_IN'
+        ? `Punch IN recorded for ${emp.displayName} at ${formattedActionTime}`
+        : `${emp.displayName} marked ${targetStatus} for ${dateStr}`;
+    return ApiResponse.success(res, msg, record);
+  } catch (error) {
+    return ApiResponse.error(res, error.message, [], 500);
+  }
+};
+
 export const getAttendanceLogs = async (req, res) => {
   try {
     const { companyId, isOwner, roleSlug, role, email } = req.user;
