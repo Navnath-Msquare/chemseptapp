@@ -323,6 +323,16 @@ export default function DashboardScreen({ navigation }) {
             <Text style={styles.actionText}>My Profile</Text>
           </TouchableOpacity>
         )}
+
+        <TouchableOpacity
+          style={styles.actionItem}
+          onPress={() => navigation.navigate('Payroll')}
+        >
+          <View style={[styles.actionIconBox, { backgroundColor: '#dcfce7' }]}>
+            <Ionicons name="wallet" size={26} color="#15803d" />
+          </View>
+          <Text style={styles.actionText}>{isHrAdmin ? 'Staff Khata' : 'My Salary'}</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Company Announcements Section */}

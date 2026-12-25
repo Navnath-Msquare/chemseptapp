@@ -26,7 +26,8 @@ import {
   UploadCloud,
   FileSpreadsheet,
   FolderLock,
-  UserCircle
+  UserCircle,
+  Wallet
 } from 'lucide-react';
 
 export const getNavigationForRole = (roleSlug, isOwner = false) => {
@@ -56,6 +57,7 @@ export const getNavigationForRole = (roleSlug, isOwner = false) => {
         title: 'HR MANAGEMENT',
         items: [
           { name: 'Attendance Management', path: '/attendance', icon: CalendarCheck },
+          { name: 'Payroll & Staff Khata', path: '/payroll', icon: Wallet },
           { name: 'Leave Management', path: '/leaves', icon: CalendarOff },
           { name: 'Short Leave Management', path: '/short-leaves', icon: Clock },
           { name: 'Work Management & Tasks', path: '/tasks', icon: FileCheck2 },
@@ -110,6 +112,7 @@ export const getNavigationForRole = (roleSlug, isOwner = false) => {
           { name: 'Employee Management', path: '/employees', icon: Users },
           { name: 'Department Management', path: '/departments', icon: Network },
           { name: 'Attendance Management', path: '/attendance', icon: CalendarCheck },
+          { name: 'Payroll & Staff Khata', path: '/payroll', icon: Wallet },
           { name: 'Leave Management', path: '/leaves', icon: CalendarOff },
           { name: 'Short Leave Management', path: '/short-leaves', icon: Clock },
           { name: 'Work Management & Tasks', path: '/tasks', icon: FileCheck2 },
@@ -160,6 +163,7 @@ export const getNavigationForRole = (roleSlug, isOwner = false) => {
         title: 'ATTENDANCE',
         items: [
           { name: 'Attendance Management', path: '/attendance', icon: CalendarCheck },
+          { name: 'Payroll & Staff Khata', path: '/payroll', icon: Wallet },
         ],
       },
       {
@@ -211,6 +215,7 @@ export const getNavigationForRole = (roleSlug, isOwner = false) => {
       title: 'MY ATTENDANCE',
       items: [
         { name: 'My Attendance', path: '/attendance', icon: CalendarCheck },
+        { name: 'My Salary & Payslips', path: '/payroll', icon: Wallet },
       ],
     },
     {

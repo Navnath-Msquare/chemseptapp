@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import GenericModulePage from '../../components/common/GenericModulePage';
+import api from '../../services/api';
 import { 
   BarChart3, Download, FileSpreadsheet, TrendingUp, Users, Factory, 
   Package, CheckCircle2, Cpu, CalendarOff, Eye, Search, X, Printer,
   FileText, ShieldCheck, ArrowUpRight, Filter, ChevronRight, Building2,
-  Clock, Sparkles
+  Clock, Sparkles, Wallet, RefreshCw
 } from 'lucide-react';
 import { exportToCSV, exportToPDF } from '../../utils/csvExport';
 import toast, { Toaster } from 'react-hot-toast';
@@ -166,13 +167,148 @@ const reportsList = [
 const categories = ['All', 'Human Resources', 'Manufacturing', 'Supply Chain', 'Quality Control', 'Engineering'];
 
 export default function ReportsAnalytics() {
+  const [reports, setReports] = useState(reportsList);
+  const [liveSyncing, setLiveSyncing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeReport, setActiveReport] = useState(null);
   const [tableSearch, setTableSearch] = useState('');
 
+  const loadLiveHrReports = async () => {
+    try {
+      setLiveSyncing(true);
+      const now = new Date();
+      const month = now.getMonth() + 1;
+      const year = now.getFullYear();
+
+      const [dailyRes, payrollRes, leavesRes] = await Promise.allSettled([
+        api.get('/attendance/daily-register'),
+        api.get('/payroll/summary', { params: { month, year } }),
+        api.get('/leaves'),
+      ]);
+
+      const updatedList = [...reportsList];
+
+      // 1. Live Daily Attendance Report
+      if (dailyRes.status === 'fulfilled' && dailyRes.value?.data?.success) {
+        const reg = dailyRes.value.data.data;
+        const staffRows = (reg.staff || []).map((s) => ({
+          'Emp Code': s.employeeCode || '-',
+          'Employee Name': s.displayName || '-',
+          'Department': s.department || 'Operations',
+          'Designation': s.designation || 'Staff',
+          'Pay Basis': s.salaryType || 'Monthly',
+          'Punch In': s.punchInTime ? new Date(s.punchInTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '-',
+          'Punch Out': s.punchOutTime ? new Date(s.punchOutTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '-',
+          'Hours Worked': s.workingHoursLabel || '0h 0m',
+          'Status': s.status || 'Absent',
+        }));
+
+        const sums = reg.summary || {};
+        const attIdx = updatedList.findIndex((r) => r.id === 'rpt-attendance');
+        if (attIdx >= 0 && staffRows.length > 0) {
+          updatedList[attIdx] = {
+            ...updatedList[attIdx],
+            isLive: true,
+            kpis: [
+              { label: 'Total Active Staff', value: `${sums.totalStaff || staffRows.length} Staff`, change: `Live Register (${reg.dateString})` },
+              { label: 'Present / Late', value: `${sums.present || 0} Staff`, change: `${sums.halfDay || 0} Half Day` },
+              { label: 'On Leave / Absent', value: `${(sums.onLeave || 0) + (sums.absent || 0)} Staff`, change: `${sums.onLeave || 0} Leave • ${sums.absent || 0} Absent` },
+              { label: 'Attendance Source', value: 'Live MongoDB', change: 'Synced Today' },
+            ],
+            headers: ['Emp Code', 'Employee Name', 'Department', 'Designation', 'Pay Basis', 'Punch In', 'Punch Out', 'Hours Worked', 'Status'],
+            data: staffRows,
+          };
+        }
+      }
+
+      // 2. Live PagarBook Payroll & Staff Khata Report
+      if (payrollRes.status === 'fulfilled' && payrollRes.value?.data?.success) {
+        const pay = payrollRes.value.data.data;
+        const payRows = (pay.employees || []).map((e) => ({
+          'Emp Code': e.employeeCode || '-',
+          'Employee Name': e.displayName || '-',
+          'Basis': e.salaryType || 'Monthly',
+          'Rate (₹)': `₹${Number(e.baseSalary || 0).toLocaleString('en-IN')}`,
+          'Paid Days': `${e.attendance?.paidDays || 0}`,
+          'Earned (₹)': `₹${Number(e.payroll?.earnedSalary || 0).toLocaleString('en-IN')}`,
+          'Advance (₹)': `₹${Number(e.payroll?.advanceGiven || 0).toLocaleString('en-IN')}`,
+          'Paid (₹)': `₹${Number(e.payroll?.salaryPaid || 0).toLocaleString('en-IN')}`,
+          'Balance': `${e.payroll?.balanceStatus || 'Settled'} (₹${Number(e.payroll?.absBalance || 0).toLocaleString('en-IN')})`,
+        }));
+        const totals = pay.companyTotals || {};
+        const payrollReport = {
+          id: 'rpt-payroll',
+          ref: `RPT-PAY-${year}-${String(month).padStart(2, '0')}`,
+          title: `PagarBook Payroll, Staff Khata & Advance Ledger (${pay.monthLabel})`,
+          desc: 'Live monthly earned wages, hourly/daily calculations, advances given, bonuses, deductions, and net pending balance.',
+          category: 'Human Resources',
+          format: 'XLSX / CSV / PDF',
+          accentColor: 'emerald',
+          icon: Wallet,
+          isLive: true,
+          kpis: [
+            { label: 'Total Staff', value: `${totals.totalEmployees || payRows.length} Staff`, change: `${totals.monthlyStaffCount || 0} Monthly • ${totals.hourlyOrDailyCount || 0} Hourly/Daily` },
+            { label: 'Total Earned Wages', value: `₹${Number(totals.totalEarned || 0).toLocaleString('en-IN')}`, change: pay.monthLabel },
+            { label: 'Advances + Paid', value: `₹${Number((totals.totalAdvance || 0) + (totals.totalPaid || 0)).toLocaleString('en-IN')}`, change: 'Disbursed This Month' },
+            { label: 'Net Pending Balance', value: `₹${Number(totals.totalNetBalance || 0).toLocaleString('en-IN')}`, change: 'Live Khata Total' },
+          ],
+          headers: ['Emp Code', 'Employee Name', 'Basis', 'Rate (₹)', 'Paid Days', 'Earned (₹)', 'Advance (₹)', 'Paid (₹)', 'Balance'],
+          data: payRows,
+        };
+        updatedList.splice(1, 0, payrollReport);
+      }
+
+      // 3. Live Leaves & Short Leaves Report
+      if (leavesRes.status === 'fulfilled' && leavesRes.value?.data?.success) {
+        const leaveList = leavesRes.value.data.data || [];
+        if (leaveList.length > 0) {
+          const leaveRows = leaveList.map((lv) => ({
+            'Emp Code': lv.employeeId?.employeeCode || '-',
+            'Employee Name': lv.employeeId?.displayName || 'Employee',
+            'Leave Category': lv.leaveType || 'Leave',
+            'From Date': lv.startDate ? new Date(lv.startDate).toLocaleDateString('en-IN') : '-',
+            'To Date': lv.endDate ? new Date(lv.endDate).toLocaleDateString('en-IN') : '-',
+            'Days': `${lv.totalDays ?? 1}`,
+            'Approval Status': lv.status || 'Pending',
+            'Reason': lv.reason || '-',
+          }));
+          const pendingCnt = leaveList.filter((l) => l.status === 'Pending').length;
+          const approvedCnt = leaveList.filter((l) => l.status === 'Approved').length;
+          const halfDayCnt = leaveList.filter((l) => l.leaveType === 'Half Day Leave').length;
+          const lvIdx = updatedList.findIndex((r) => r.id === 'rpt-leaves');
+          if (lvIdx >= 0) {
+            updatedList[lvIdx] = {
+              ...updatedList[lvIdx],
+              isLive: true,
+              kpis: [
+                { label: 'Total Leave Records', value: `${leaveList.length} Requests`, change: 'Live MongoDB' },
+                { label: 'Pending Approvals', value: `${pendingCnt} Requests`, change: 'Requires HR Review' },
+                { label: 'Approved Leaves', value: `${approvedCnt} Requests`, change: `${halfDayCnt} Half-Day Requests` },
+                { label: 'Half Day & Casual', value: 'Active', change: 'Synced with Payroll' },
+              ],
+              headers: ['Emp Code', 'Employee Name', 'Leave Category', 'From Date', 'To Date', 'Days', 'Approval Status', 'Reason'],
+              data: leaveRows,
+            };
+          }
+        }
+      }
+
+      setReports(updatedList);
+      setActiveReport((prev) => (prev ? updatedList.find((r) => r.id === prev.id) || prev : null));
+    } catch (err) {
+      console.warn('Live HR report sync warning:', err.message);
+    } finally {
+      setLiveSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    loadLiveHrReports();
+  }, []);
+
   // Filter reports by category and search term
-  const filteredReports = reportsList.filter((r) => {
+  const filteredReports = reports.filter((r) => {
     const matchesCat = selectedCategory === 'All' || r.category === selectedCategory;
     const matchesSearch = 
       r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -242,6 +378,15 @@ export default function ReportsAnalytics() {
               {cat}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={loadLiveHrReports}
+            disabled={liveSyncing}
+            className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw size={12} className={liveSyncing ? 'animate-spin' : ''} />
+            <span>{liveSyncing ? 'Syncing...' : 'Sync Live Data'}</span>
+          </button>
         </div>
 
         {/* Search Input */}
@@ -287,6 +432,9 @@ export default function ReportsAnalytics() {
                   <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-100">
                     <IconComponent size={12} className="text-blue-600" />
                     <span>{report.category}</span>
+                    {report.isLive && (
+                      <span className="ml-1 px-1.5 py-0.2 bg-emerald-600 text-white rounded text-[9px]">LIVE</span>
+                    )}
                   </span>
                   <span className="text-[10px] font-mono text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
                     {report.ref}

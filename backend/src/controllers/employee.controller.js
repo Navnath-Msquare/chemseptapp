@@ -39,6 +39,7 @@ export const getEmployees = async (req, res) => {
     const skip = (Number(page) - 1) * Number(limit);
     const [employees, total] = await Promise.all([
       Employee.find(query)
+        .select('+financial.baseSalary +financial.overtimeHourlyRate')
         .populate('departmentId', 'name code')
         .populate('designationId', 'title careerLevel')
         .skip(skip)
@@ -62,6 +63,7 @@ export const getEmployeeById = async (req, res) => {
   try {
     const { companyId } = req.user;
     const employee = await Employee.findOne({ _id: req.params.id, companyId, isDeleted: false })
+      .select('+financial.baseSalary +financial.overtimeHourlyRate +financial.bankName +financial.accountNumber +financial.ifscCode')
       .populate('departmentId')
       .populate('designationId')
       .populate('reportingManagerId', 'displayName employeeCode officialEmail');
@@ -209,7 +211,14 @@ export const updateEmployee = async (req, res) => {
     );
     const photoUrl = incomingPhoto || employee.profilePhoto;
 
-    Object.assign(employee, req.body);
+    const { financial: incomingFinancial, personal: incomingPersonal, ...restBody } = req.body;
+    Object.assign(employee, restBody);
+    if (incomingPersonal) {
+      employee.personal = { ...(employee.personal?.toObject?.() || employee.personal || {}), ...incomingPersonal };
+    }
+    if (incomingFinancial) {
+      employee.financial = { ...(employee.financial?.toObject?.() || employee.financial || {}), ...incomingFinancial };
+    }
     if (photoChanged && incomingPhoto) {
       try {
         const descriptor = await extractFaceDescriptor(req.file ? req.file.path : incomingPhoto);

@@ -63,6 +63,9 @@ export default function EmployeesScreen() {
     designationId: '',
     status: 'Active',
     workLocation: 'MIDC Chakan Plant',
+    salaryType: 'Monthly',
+    baseSalary: '25000',
+    overtimeHourlyRate: '0',
   });
 
   // Add employee modal
@@ -78,6 +81,9 @@ export default function EmployeesScreen() {
     departmentId: '',
     designationId: '',
     workLocation: 'MIDC Chakan Plant',
+    salaryType: 'Monthly',
+    baseSalary: '25000',
+    overtimeHourlyRate: '0',
     roleSlug: 'EMPLOYEE',
     initialPassword: 'Chemsept@2026',
   });
@@ -167,6 +173,9 @@ export default function EmployeesScreen() {
       designationId: emp.designationId?._id || emp.designationId || designations[0]?._id || '',
       status: emp.status || 'Active',
       workLocation: emp.workLocation || 'MIDC Chakan Plant',
+      salaryType: emp.financial?.salaryType || 'Monthly',
+      baseSalary: String(emp.financial?.baseSalary ?? 25000),
+      overtimeHourlyRate: String(emp.financial?.overtimeHourlyRate ?? 0),
     });
     setEditModalVisible(true);
   };
@@ -186,6 +195,11 @@ export default function EmployeesScreen() {
         status: editForm.status,
         workLocation: editForm.workLocation.trim() || 'MIDC Chakan Plant',
         personal: { personalMobile: editForm.personalMobile.trim() },
+        financial: {
+          salaryType: editForm.salaryType || 'Monthly',
+          baseSalary: Number(editForm.baseSalary) || 0,
+          overtimeHourlyRate: Number(editForm.overtimeHourlyRate) || 0,
+        },
       });
       if (res.data?.success) {
         setEditModalVisible(false);
@@ -232,10 +246,13 @@ export default function EmployeesScreen() {
       employeeCode: `EMP-${Math.floor(1000 + Math.random() * 9000)}`,
       officialEmail: '',
       personalMobile: '',
-      workLocation: 'MIDC Chakan Plant',
-      roleSlug: 'EMPLOYEE',
-      initialPassword: 'Chemsept@2026',
-    }));
+        workLocation: 'MIDC Chakan Plant',
+        salaryType: 'Monthly',
+        baseSalary: '25000',
+        overtimeHourlyRate: '0',
+        roleSlug: 'EMPLOYEE',
+        initialPassword: 'Chemsept@2026',
+      }));
     setAddModalVisible(true);
   };
 
@@ -264,6 +281,11 @@ export default function EmployeesScreen() {
         initialPassword: form.initialPassword || 'Chemsept@2026',
         personal: {
           personalMobile: form.personalMobile.trim(),
+        },
+        financial: {
+          salaryType: form.salaryType || 'Monthly',
+          baseSalary: Number(form.baseSalary) || 0,
+          overtimeHourlyRate: Number(form.overtimeHourlyRate) || 0,
         },
       };
 
@@ -773,6 +795,13 @@ export default function EmployeesScreen() {
                       {selectedEmp.status}
                     </Text>
                   </View>
+                  <View style={styles.profileCell}>
+                    <Text style={styles.profileCellLbl}>SALARY BASIS</Text>
+                    <Text style={[styles.profileCellVal, { color: '#1d4ed8' }]}>
+                      {selectedEmp.financial?.salaryType || 'Monthly'} • ₹
+                      {Number(selectedEmp.financial?.baseSalary ?? 25000).toLocaleString('en-IN')}
+                    </Text>
+                  </View>
                 </View>
 
                 <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
@@ -785,14 +814,25 @@ export default function EmployeesScreen() {
                     }}
                   >
                     <Ionicons name="calendar-outline" size={16} color="#ffffff" />
-                    <Text style={styles.primaryActionText}>Monthly Attendance</Text>
+                    <Text style={styles.primaryActionText}>Monthly Att.</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.primaryActionBtn, { flex: 1, backgroundColor: '#059669' }]}
+                    onPress={() => {
+                      const emp = selectedEmp;
+                      setSelectedEmp(null);
+                      navigation?.navigate?.('Payroll', { focusEmployeeId: emp._id });
+                    }}
+                  >
+                    <Ionicons name="wallet-outline" size={16} color="#ffffff" />
+                    <Text style={styles.primaryActionText}>Khata / Pay</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.primaryActionBtn, { flex: 1, backgroundColor: '#d97706' }]}
                     onPress={() => openEditModal(selectedEmp)}
                   >
                     <Ionicons name="create-outline" size={16} color="#ffffff" />
-                    <Text style={styles.primaryActionText}>Edit Profile</Text>
+                    <Text style={styles.primaryActionText}>Edit</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -988,6 +1028,49 @@ export default function EmployeesScreen() {
                 ))}
               </View>
 
+              <Text style={styles.lbl}>Salary Basis (PagarBook)</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                {['Monthly', 'Hourly', 'Daily'].map((st) => (
+                  <TouchableOpacity
+                    key={st}
+                    style={[styles.pickChip, form.salaryType === st && styles.pickChipActive]}
+                    onPress={() => setForm((p) => ({ ...p, salaryType: st }))}
+                  >
+                    <Text
+                      style={[
+                        styles.pickChipText,
+                        form.salaryType === st && styles.pickChipTextActive,
+                      ]}
+                    >
+                      {st}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lbl}>
+                    {form.salaryType === 'Hourly' ? 'Rate / Hr (₹)' : form.salaryType === 'Daily' ? 'Rate / Day (₹)' : 'Monthly Salary (₹)'}
+                  </Text>
+                  <TextInput
+                    style={styles.input}
+                    value={form.baseSalary}
+                    onChangeText={(v) => setForm((p) => ({ ...p, baseSalary: v }))}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lbl}>OT Rate/Hr (₹)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={form.overtimeHourlyRate}
+                    onChangeText={(v) => setForm((p) => ({ ...p, overtimeHourlyRate: v }))}
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
+
               <Text style={styles.lbl}>Initial Login Password</Text>
               <TextInput
                 style={styles.input}
@@ -1164,6 +1247,49 @@ export default function EmployeesScreen() {
                 value={editForm.workLocation}
                 onChangeText={(v) => setEditForm((p) => ({ ...p, workLocation: v }))}
               />
+
+              <Text style={styles.lbl}>Salary Basis (PagarBook)</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                {['Monthly', 'Hourly', 'Daily'].map((st) => (
+                  <TouchableOpacity
+                    key={st}
+                    style={[styles.pickChip, editForm.salaryType === st && styles.pickChipActive]}
+                    onPress={() => setEditForm((p) => ({ ...p, salaryType: st }))}
+                  >
+                    <Text
+                      style={[
+                        styles.pickChipText,
+                        editForm.salaryType === st && styles.pickChipTextActive,
+                      ]}
+                    >
+                      {st}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lbl}>
+                    {editForm.salaryType === 'Hourly' ? 'Rate / Hr (₹)' : editForm.salaryType === 'Daily' ? 'Rate / Day (₹)' : 'Monthly Salary (₹)'}
+                  </Text>
+                  <TextInput
+                    style={styles.input}
+                    value={editForm.baseSalary}
+                    onChangeText={(v) => setEditForm((p) => ({ ...p, baseSalary: v }))}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lbl}>OT Rate/Hr (₹)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={editForm.overtimeHourlyRate}
+                    onChangeText={(v) => setEditForm((p) => ({ ...p, overtimeHourlyRate: v }))}
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
 
               <TouchableOpacity
                 style={[styles.submitCreateBtn, updating && { opacity: 0.7 }]}

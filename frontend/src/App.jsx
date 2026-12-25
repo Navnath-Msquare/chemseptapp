@@ -26,6 +26,7 @@ import RolePermissionManagement from './pages/roles/RolePermissionManagement';
 
 // HR Operations
 import AttendanceManagement from './pages/attendance/AttendanceManagement';
+import PayrollKhata from './pages/payroll/PayrollKhata';
 import LeaveManagement from './pages/leaves/LeaveManagement';
 import ShortLeaveManagement from './pages/short-leaves/ShortLeaveManagement';
 import DailyTaskSheets from './pages/tasks/DailyTaskSheets';
@@ -222,6 +223,15 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <AttendanceManagement />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/payroll"
+            element={
+              <ProtectedRoute>
+                <PayrollKhata />
               </ProtectedRoute>
             }
           />

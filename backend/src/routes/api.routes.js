@@ -30,6 +30,7 @@ import * as docCtrl from '../controllers/document.controller.js';
 import * as notifCtrl from '../controllers/notification.controller.js';
 import * as mfgCtrl from '../controllers/manufacturing.controller.js';
 import * as sysCtrl from '../controllers/system.controller.js';
+import * as payrollCtrl from '../controllers/payroll.controller.js';
 
 const router = express.Router();
 
@@ -172,6 +173,14 @@ router.patch('/tasks/:id/review', authenticateUser, authorizeRoles('OWNER', 'MAN
 
 router.get('/timesheets', authenticateUser, timeCtrl.getTimesheets);
 router.post('/timesheets', authenticateUser, timeCtrl.createTimesheet);
+
+// ============================================================================
+// 13B. PAGARBOOK PAYROLL & STAFF KHATA
+// ============================================================================
+router.get('/payroll/summary', authenticateUser, payrollCtrl.getPayrollSummary);
+router.post('/payroll/entries', authenticateUser, authorizeRoles('OWNER', 'MANAGER', 'HR_ADMIN'), payrollCtrl.createPayrollEntry);
+router.delete('/payroll/entries/:id', authenticateUser, authorizeRoles('OWNER', 'MANAGER', 'HR_ADMIN'), payrollCtrl.deletePayrollEntry);
+router.patch('/payroll/salary-config/:employeeId', authenticateUser, authorizeRoles('OWNER', 'MANAGER', 'HR_ADMIN'), payrollCtrl.updateEmployeeSalaryConfig);
 
 // ============================================================================
 // 14. MANUFACTURING SUITE (HR_ADMIN STRICTLY RESTRICTED)

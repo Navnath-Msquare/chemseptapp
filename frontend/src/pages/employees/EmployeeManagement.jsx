@@ -74,6 +74,9 @@ export default function EmployeeManagement() {
     joiningDate: new Date().toISOString().split('T')[0],
     workLocation: 'MIDC Chakan Plant',
     employmentType: 'Full-Time',
+    salaryType: 'Monthly',
+    baseSalary: 25000,
+    overtimeHourlyRate: 0,
     initialPassword: 'Chemsept@2026',
     autoGenerateCredentials: true,
     profilePhoto: '',
@@ -95,6 +98,9 @@ export default function EmployeeManagement() {
     designationId: '',
     status: 'Active',
     workLocation: '',
+    salaryType: 'Monthly',
+    baseSalary: 25000,
+    overtimeHourlyRate: 0,
     profilePhoto: '',
   });
 
@@ -285,6 +291,9 @@ export default function EmployeeManagement() {
       designationId: emp.designationId?._id || emp.designationId || '',
       status: emp.status || 'Active',
       workLocation: emp.workLocation || 'MIDC Chakan Plant',
+      salaryType: emp.financial?.salaryType || 'Monthly',
+      baseSalary: emp.financial?.baseSalary ?? 25000,
+      overtimeHourlyRate: emp.financial?.overtimeHourlyRate ?? 0,
       profilePhoto: emp.profilePhoto || emp.profilePicture || '',
     });
     setIsEditModalOpen(true);
@@ -304,6 +313,11 @@ export default function EmployeeManagement() {
         profilePicture: editFormData.profilePhoto,
         personal: {
           personalMobile: editFormData.personalMobile,
+        },
+        financial: {
+          salaryType: editFormData.salaryType || 'Monthly',
+          baseSalary: Number(editFormData.baseSalary) || 0,
+          overtimeHourlyRate: Number(editFormData.overtimeHourlyRate) || 0,
         },
       };
 
@@ -393,6 +407,11 @@ export default function EmployeeManagement() {
         personal: {
           personalMobile: formData.personalMobile,
         },
+        financial: {
+          salaryType: formData.salaryType || 'Monthly',
+          baseSalary: Number(formData.baseSalary) || 0,
+          overtimeHourlyRate: Number(formData.overtimeHourlyRate) || 0,
+        },
       };
 
       const res = await api.post('/employees', payload);
@@ -421,6 +440,9 @@ export default function EmployeeManagement() {
           joiningDate: new Date().toISOString().split('T')[0],
           workLocation: 'MIDC Chakan Plant',
           employmentType: 'Full-Time',
+          salaryType: 'Monthly',
+          baseSalary: 25000,
+          overtimeHourlyRate: 0,
           initialPassword: 'Chemsept@2026',
           autoGenerateCredentials: true,
           profilePhoto: '',
@@ -564,6 +586,10 @@ export default function EmployeeManagement() {
                       <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">
                         {emp.departmentId?.name || 'Operations'}
                       </span>
+                      <div className="mt-1 text-[10px] font-semibold text-blue-700">
+                        {(emp.financial?.salaryType || 'Monthly')} • ₹{Number(emp.financial?.baseSalary ?? 25000).toLocaleString('en-IN')}
+                        {emp.financial?.salaryType === 'Hourly' ? '/hr' : emp.financial?.salaryType === 'Daily' ? '/day' : '/mo'}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 text-xs space-y-0.5">
                       <div className="flex items-center text-gray-600"><Mail size={12} className="mr-1 text-gray-400" /> {emp.officialEmail}</div>
@@ -733,6 +759,13 @@ export default function EmployeeManagement() {
                 <div>
                   <p className="text-gray-400 font-semibold uppercase text-[10px]">Employment Type</p>
                   <p className="font-bold text-gray-800 mt-0.5">{selectedEmployee.employmentType || 'Full-Time'}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 font-semibold uppercase text-[10px]">Salary Basis & Rate</p>
+                  <p className="font-bold text-blue-800 mt-0.5">
+                    {selectedEmployee.financial?.salaryType || 'Monthly'} • ₹{Number(selectedEmployee.financial?.baseSalary ?? 25000).toLocaleString('en-IN')}
+                    {selectedEmployee.financial?.salaryType === 'Hourly' ? '/hr' : selectedEmployee.financial?.salaryType === 'Daily' ? '/day' : '/mo'}
+                  </p>
                 </div>
                 <div>
                   <p className="text-gray-400 font-semibold uppercase text-[10px]">Work Location</p>
@@ -909,6 +942,43 @@ export default function EmployeeManagement() {
                   onChange={(e) => setEditFormData({ ...editFormData, workLocation: e.target.value })}
                   className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
                 />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 p-3 bg-blue-50/70 border border-blue-100 rounded-2xl">
+                <div>
+                  <label className="block text-[10px] font-bold text-blue-900 uppercase mb-1">Salary Basis</label>
+                  <select
+                    value={editFormData.salaryType}
+                    onChange={(e) => setEditFormData({ ...editFormData, salaryType: e.target.value })}
+                    className="w-full text-xs p-2 border rounded-xl bg-white font-semibold"
+                  >
+                    <option value="Monthly">Monthly Staff</option>
+                    <option value="Hourly">Hourly Staff</option>
+                    <option value="Daily">Daily Wage</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-blue-900 uppercase mb-1">
+                    {editFormData.salaryType === 'Hourly' ? 'Rate / Hour (₹)' : editFormData.salaryType === 'Daily' ? 'Rate / Day (₹)' : 'Monthly Salary (₹)'}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editFormData.baseSalary}
+                    onChange={(e) => setEditFormData({ ...editFormData, baseSalary: e.target.value })}
+                    className="w-full text-xs p-2 border rounded-xl bg-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-blue-900 uppercase mb-1">OT Rate/hr (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editFormData.overtimeHourlyRate}
+                    onChange={(e) => setEditFormData({ ...editFormData, overtimeHourlyRate: e.target.value })}
+                    className="w-full text-xs p-2 border rounded-xl bg-white"
+                  />
+                </div>
               </div>
 
               <div className="flex justify-end space-x-2 pt-4 border-t border-gray-100">
@@ -1089,6 +1159,43 @@ export default function EmployeeManagement() {
                     value={formData.joiningDate}
                     onChange={(e) => setFormData({ ...formData, joiningDate: e.target.value })}
                     className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 p-3 bg-emerald-50/70 border border-emerald-100 rounded-2xl">
+                <div>
+                  <label className="block text-[10px] font-bold text-emerald-900 uppercase mb-1">Salary Basis</label>
+                  <select
+                    value={formData.salaryType}
+                    onChange={(e) => setFormData({ ...formData, salaryType: e.target.value })}
+                    className="w-full text-xs p-2 border rounded-xl bg-white font-semibold"
+                  >
+                    <option value="Monthly">Monthly Staff</option>
+                    <option value="Hourly">Hourly Staff</option>
+                    <option value="Daily">Daily Wage</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-emerald-900 uppercase mb-1">
+                    {formData.salaryType === 'Hourly' ? 'Rate / Hour (₹)' : formData.salaryType === 'Daily' ? 'Rate / Day (₹)' : 'Monthly Salary (₹)'}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={formData.baseSalary}
+                    onChange={(e) => setFormData({ ...formData, baseSalary: e.target.value })}
+                    className="w-full text-xs p-2 border rounded-xl bg-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-emerald-900 uppercase mb-1">OT Rate/hr (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={formData.overtimeHourlyRate}
+                    onChange={(e) => setFormData({ ...formData, overtimeHourlyRate: e.target.value })}
+                    className="w-full text-xs p-2 border rounded-xl bg-white"
                   />
                 </div>
               </div>

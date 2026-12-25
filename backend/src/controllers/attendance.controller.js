@@ -470,14 +470,14 @@ export const getMyPunchStatus = async (req, res) => {
   }
 };
 
-const pad2 = (n) => String(n).padStart(2, '0');
+export const pad2 = (n) => String(n).padStart(2, '0');
 
-const toIstDateString = (d) => {
+export const toIstDateString = (d) => {
   if (!d) return null;
   return new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 };
 
-const isExecutiveOrHrUser = (user) => {
+export const isExecutiveOrHrUser = (user) => {
   const normalizedRole = (user?.roleSlug || user?.roleName || user?.role || '').toUpperCase();
   return Boolean(
     user?.isOwner ||
@@ -496,7 +496,7 @@ const isExecutiveOrHrUser = (user) => {
   );
 };
 
-const buildEmployeeMonthlyReport = ({ emp, logsForEmp, leavesForEmp, year, month, daysInMonth, todayIstStr }) => {
+export const buildEmployeeMonthlyReport = ({ emp, logsForEmp, leavesForEmp, year, month, daysInMonth, todayIstStr }) => {
   const logsByDate = new Map();
   for (const log of logsForEmp) {
     const key = log.dateString || toIstDateString(log.date);
