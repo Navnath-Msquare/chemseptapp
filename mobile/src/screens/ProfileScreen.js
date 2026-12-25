@@ -27,7 +27,7 @@ export default function ProfileScreen({ navigation }) {
     factoryAddress: 'Gate No. 776, Nighoje-Kuruli Road, Pune, Maharashtra – 410501',
     phone: '+91-7972-84-0160',
     corporateEmail: 'info@chemsept.in',
-    website: 'https://chem-sep-t.vercel.app/',
+    website: 'https://www.chemsept.in',
   });
 
   useEffect(() => {

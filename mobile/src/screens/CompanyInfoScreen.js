@@ -29,8 +29,8 @@ const DEFAULT_COMPANY = {
   gstNumber: '27AABCU9603R1ZM',
   corporateEmail: 'info@chemsept.in',
   phone: '+91-7972-84-0160',
-  website: 'https://chem-sep-t.vercel.app/',
-  secondaryWebsite: 'https://www.chemsept.in',
+  website: 'https://www.chemsept.in',
+  secondaryWebsite: 'https://chem-sep-t.vercel.app/',
   officeAddress: 'Rama Equator, Office No. 612, Near Finolex Chowk, Morwadi, Pimpri, Pune – 411018',
   factoryAddress: 'Gate No. 776, Nighoje-Kuruli Road, Pune, Maharashtra – 410501',
   description:
@@ -233,7 +233,7 @@ export default function CompanyInfoScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.quickChip, { backgroundColor: '#0284c7' }]}
-              onPress={() => openLink(company.website || 'https://chem-sep-t.vercel.app/')}
+              onPress={() => openLink(company.website || 'https://www.chemsept.in')}
             >
               <Ionicons name="globe-outline" size={14} color="#ffffff" />
               <Text style={styles.quickChipText}>Website</Text>
