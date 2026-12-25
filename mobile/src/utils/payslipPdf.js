@@ -128,7 +128,7 @@ export function buildPayslipPdfHtml(emp, monthLabel) {
           <div class="kpi"><div class="val">${att.halfDays ?? 0}</div><div class="lbl">Half Days</div></div>
           <div class="kpi"><div class="val">${att.approvedLeaveDays ?? 0}</div><div class="lbl">Paid Leave</div></div>
           <div class="kpi"><div class="val">${att.paidDays ?? 0} / ${att.workingDaysInMonth ?? 30}</div><div class="lbl">Paid Days</div></div>
-          <div class="kpi"><div class="val">${att.totalWorkingHours ?? 0}h</div><div class="lbl">Worked Hours</div></div>
+          <div class="kpi"><div class="val">${att.totalWorkingHours || '0h 0m'}</div><div class="lbl">Worked Hours</div></div>
         </div>
 
         <div class="grid-two">

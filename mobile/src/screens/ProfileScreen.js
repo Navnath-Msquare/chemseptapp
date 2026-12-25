@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { COLORS } from '../config/constants';
 import { getApiBaseUrl, setCustomApiUrl } from '../services/api';
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ navigation }) {
   const { user, logout } = useAuth();
   const [currentApiUrl, setCurrentApiUrl] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
@@ -34,9 +34,20 @@ export default function ProfileScreen() {
 
   const handleSaveUrl = async () => {
     await setCustomApiUrl(newUrl);
-    setCurrentApiUrl(newUrl);
+    const resolved = await getApiBaseUrl();
+    setCurrentApiUrl(resolved);
+    setNewUrl(resolved);
     setModalVisible(false);
     Alert.alert('Success', 'Backend server URL endpoint updated.');
+  };
+
+  const handleResetToDefaultUrl = async () => {
+    await setCustomApiUrl('');
+    const resolved = await getApiBaseUrl();
+    setCurrentApiUrl(resolved);
+    setNewUrl(resolved);
+    setModalVisible(false);
+    Alert.alert('Server Reset', `Using default endpoint:\n${resolved}`);
   };
 
   const handleLogout = () => {
@@ -134,7 +145,15 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      {/* Logout Button */}
+      {/* Logout & Quick Payroll Row */}
+      <TouchableOpacity
+        style={[styles.logoutBtn, { backgroundColor: '#eff6ff', marginBottom: 10 }]}
+        onPress={() => navigation?.navigate?.('Payroll')}
+      >
+        <Ionicons name="wallet-outline" size={20} color="#1d4ed8" />
+        <Text style={[styles.logoutBtnText, { color: '#1d4ed8' }]}>My Salary & Khata Payslips</Text>
+      </TouchableOpacity>
+
       <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
         <Ionicons name="log-out-outline" size={20} color="#ef4444" />
         <Text style={styles.logoutBtnText}>Sign Out of Account</Text>
@@ -158,6 +177,20 @@ export default function ProfileScreen() {
               autoCapitalize="none"
               autoCorrect={false}
             />
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+              <TouchableOpacity
+                style={[styles.presetBtn, { backgroundColor: '#eff6ff', borderColor: '#bfdbfe' }]}
+                onPress={() => setNewUrl('https://chemsept-backend-api.onrender.com/api/v1')}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>Live Render URL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.presetBtn, { backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' }]}
+                onPress={handleResetToDefaultUrl}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#334155' }}>Reset Auto Local</Text>
+              </TouchableOpacity>
+            </View>
             <View style={styles.modalBtns}>
               <TouchableOpacity
                 style={styles.btnCancel}
@@ -353,5 +386,12 @@ const styles = StyleSheet.create({
   btnSaveText: {
     color: '#ffffff',
     fontWeight: '700',
+  },
+  presetBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 8,
+    alignItems: 'center',
   },
 });

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -65,6 +65,7 @@ export default function PayrollScreen({ navigation, route }) {
 
   // Detail & Entry Modals
   const [selectedEmp, setSelectedEmp] = useState(null);
+  const appliedFocusRef = useRef(null);
   const [entryModalVisible, setEntryModalVisible] = useState(false);
   const [rateModalVisible, setRateModalVisible] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -99,11 +100,14 @@ export default function PayrollScreen({ navigation, route }) {
           prev ? (data.employees || []).find((e) => e._id === prev._id) || prev : null
         );
 
-        // Focus specific employee if navigated from Employee Directory
+        // Focus specific employee once if navigated from Employee Directory
         const focusId = route?.params?.focusEmployeeId;
-        if (focusId && !selectedEmp) {
+        if (focusId && appliedFocusRef.current !== focusId) {
           const match = (data.employees || []).find((e) => e._id === focusId);
-          if (match) setSelectedEmp(match);
+          if (match) {
+            setSelectedEmp(match);
+            appliedFocusRef.current = focusId;
+          }
         }
       }
     } catch (err) {
@@ -433,7 +437,7 @@ export default function PayrollScreen({ navigation, route }) {
                   <View style={styles.staffMetaRow}>
                     <Text style={styles.metaText}>
                       Paid Days: <Text style={styles.metaBold}>{emp.attendance?.paidDays ?? 0}</Text> • Worked:{' '}
-                      <Text style={styles.metaBold}>{emp.attendance?.totalWorkingHours ?? 0}h</Text>
+                      <Text style={styles.metaBold}>{emp.attendance?.totalWorkingHours || '0h 0m'}</Text>
                     </Text>
                     <Text style={styles.metaText}>
                       Earned: <Text style={styles.metaBold}>{fmtInr(emp.payroll?.earnedSalary)}</Text>
