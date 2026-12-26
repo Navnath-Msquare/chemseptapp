@@ -6,7 +6,8 @@ import { Role } from '../models/Role.model.js';
 import { ENV } from '../config/env.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { logAudit } from '../services/auditLog.service.js';
-import { bufferFromImageInput, extractFaceDescriptor, normalizeFaceImageToJpegBuffer } from '../services/faceRecognition.service.js';
+import { bufferFromImageInput, extractFaceDescriptor, normalizeFaceImageToJpegBuffer, toCompactFaceDataUri } from '../services/faceRecognition.service.js';
+import { normalizeIndiaTimezone } from '../config/env.js';
 
 const saveFaceBufferToUploads = (buffer, employeeCode = 'EMP') => {
   const facesDir = path.join('uploads', 'faces');
@@ -39,7 +40,7 @@ export const getEmployees = async (req, res) => {
     const skip = (Number(page) - 1) * Number(limit);
     const [employees, total] = await Promise.all([
       Employee.find(query)
-        .select('+financial.baseSalary +financial.overtimeHourlyRate')
+        .select('+financial.baseSalary +financial.overtimeHourlyRate +financial.bankName +financial.accountNumber +financial.ifscCode')
         .populate('departmentId', 'name code')
         .populate('designationId', 'title careerLevel')
         .skip(skip)
@@ -103,13 +104,15 @@ export const createEmployee = async (req, res) => {
 
     if (photoUrl) {
       try {
-        const descriptor = await extractFaceDescriptor(req.file ? req.file.path : photoUrl);
+        const faceInput = req.file ? req.file.path : photoUrl;
+        const descriptor = await extractFaceDescriptor(faceInput);
         faceDescriptor = descriptor;
+        const compactUri = await toCompactFaceDataUri(faceInput);
         if (req.file) {
-          faceReferencePhoto = `/uploads/faces/${req.file.filename}`;
+          faceReferencePhoto = compactUri || `/uploads/faces/${req.file.filename}`;
         } else {
           const buf = (await normalizeFaceImageToJpegBuffer(photoUrl)) || bufferFromImageInput(photoUrl);
-          faceReferencePhoto = buf ? saveFaceBufferToUploads(buf, req.body.employeeCode || 'EMP') : photoUrl;
+          faceReferencePhoto = compactUri || (buf ? saveFaceBufferToUploads(buf, req.body.employeeCode || 'EMP') : photoUrl);
         }
         faceEnrolledAt = new Date();
         faceEnrolledBy = req.user.id;
@@ -125,6 +128,7 @@ export const createEmployee = async (req, res) => {
     // 1. Create the Employee document
     const newEmployee = await Employee.create({
       ...req.body,
+      timezone: normalizeIndiaTimezone(req.body.timezone || ENV.COMPANY_TIMEZONE),
       displayName: fullName,
       profilePhoto: faceReferencePhoto || photoUrl,
       profilePicture: faceReferencePhoto || photoUrl,
@@ -217,6 +221,9 @@ export const updateEmployee = async (req, res) => {
 
     const { financial: incomingFinancial, personal: incomingPersonal, ...restBody } = req.body;
     Object.assign(employee, restBody);
+    if (restBody.timezone !== undefined) {
+      employee.timezone = normalizeIndiaTimezone(restBody.timezone);
+    }
     if (incomingPersonal) {
       employee.personal = { ...(employee.personal?.toObject?.() || employee.personal || {}), ...incomingPersonal };
     }
@@ -225,10 +232,14 @@ export const updateEmployee = async (req, res) => {
     }
     if (photoChanged && incomingPhoto) {
       try {
-        const descriptor = await extractFaceDescriptor(req.file ? req.file.path : incomingPhoto);
-        const savedFacePath = req.file
-          ? `/uploads/faces/${req.file.filename}`
-          : saveFaceBufferToUploads(bufferFromImageInput(incomingPhoto), employee.employeeCode);
+        const faceInput = req.file ? req.file.path : incomingPhoto;
+        const descriptor = await extractFaceDescriptor(faceInput);
+        const compactUri = await toCompactFaceDataUri(faceInput);
+        const savedFacePath =
+          compactUri ||
+          (req.file
+            ? `/uploads/faces/${req.file.filename}`
+            : saveFaceBufferToUploads(bufferFromImageInput(incomingPhoto), employee.employeeCode));
         employee.faceDescriptor = descriptor;
         employee.faceReferencePhoto = savedFacePath;
         employee.faceEnrolledAt = new Date();
@@ -252,7 +263,7 @@ export const updateEmployee = async (req, res) => {
     if (employee.userId || employee.officialEmail) {
       await User.updateOne(
         { $or: [{ _id: employee.userId }, { email: employee.officialEmail }] },
-        { $set: { profilePicture: photoUrl, name: employee.displayName } }
+        { $set: { profilePicture: employee.profilePhoto || photoUrl, name: employee.displayName } }
       );
     }
 
@@ -329,12 +340,20 @@ export const enrollEmployeeFace = async (req, res) => {
       return ApiResponse.error(res, faceErr.message, [], faceErr.statusCode || 400);
     }
 
-    const savedFacePath = req.file
-      ? `/${req.file.path.replace(/\\/g, '/')}`
-      : saveFaceBufferToUploads(
-          (await normalizeFaceImageToJpegBuffer(imageInput)) || bufferFromImageInput(imageInput),
-          employee.employeeCode
-        );
+    const compactUri = await toCompactFaceDataUri(imageInput);
+    const savedFacePath =
+      compactUri ||
+      (req.file
+        ? `/${req.file.path.replace(/\\/g, '/')}`
+        : saveFaceBufferToUploads(
+            (await normalizeFaceImageToJpegBuffer(imageInput)) || bufferFromImageInput(imageInput),
+            employee.employeeCode
+          ));
+    if (req.file?.path && fs.existsSync(req.file.path) && compactUri) {
+      try {
+        fs.unlinkSync(req.file.path);
+      } catch {}
+    }
 
     employee.faceReferencePhoto = savedFacePath;
     employee.faceDescriptor = descriptor;

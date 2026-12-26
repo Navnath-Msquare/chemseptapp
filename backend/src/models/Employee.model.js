@@ -55,6 +55,7 @@ const employeeSchema = new mongoose.Schema(
       default: 'Full-Time',
     },
     workLocation: { type: String, default: 'Pune MIDC Plant' },
+    timezone: { type: String, default: 'Asia/Kolkata' },
     status: {
       type: String,
       enum: ['Active', 'On Leave', 'Suspended', 'Resigned', 'Terminated'],

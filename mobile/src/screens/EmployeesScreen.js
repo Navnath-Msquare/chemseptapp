@@ -59,10 +59,14 @@ export default function EmployeesScreen() {
     displayName: '',
     officialEmail: '',
     personalMobile: '',
+    address: '',
+    bloodGroup: '',
+    emergencyContactName: '',
+    emergencyContactPhone: '',
     departmentId: '',
     designationId: '',
     status: 'Active',
-    workLocation: 'MIDC Chakan Plant',
+    workLocation: 'Nighoje-Kuruli Plant, Pune',
     salaryType: 'Monthly',
     baseSalary: '25000',
     overtimeHourlyRate: '0',
@@ -78,9 +82,12 @@ export default function EmployeesScreen() {
     employeeCode: `EMP-${Math.floor(1000 + Math.random() * 9000)}`,
     officialEmail: '',
     personalMobile: '',
+    address: '',
+    bloodGroup: '',
+    emergencyContactPhone: '',
     departmentId: '',
     designationId: '',
-    workLocation: 'MIDC Chakan Plant',
+    workLocation: 'Nighoje-Kuruli Plant, Pune',
     salaryType: 'Monthly',
     baseSalary: '25000',
     overtimeHourlyRate: '0',
@@ -169,10 +176,14 @@ export default function EmployeesScreen() {
       displayName: emp.displayName || '',
       officialEmail: emp.officialEmail || '',
       personalMobile: emp.personal?.personalMobile || '',
+      address: emp.personal?.address || '',
+      bloodGroup: emp.personal?.bloodGroup || '',
+      emergencyContactName: emp.personal?.emergencyContactName || '',
+      emergencyContactPhone: emp.personal?.emergencyContactPhone || '',
       departmentId: emp.departmentId?._id || emp.departmentId || departments[0]?._id || '',
       designationId: emp.designationId?._id || emp.designationId || designations[0]?._id || '',
       status: emp.status || 'Active',
-      workLocation: emp.workLocation || 'MIDC Chakan Plant',
+      workLocation: emp.workLocation || 'Nighoje-Kuruli Plant, Pune',
       salaryType: emp.financial?.salaryType || 'Monthly',
       baseSalary: String(emp.financial?.baseSalary ?? 25000),
       overtimeHourlyRate: String(emp.financial?.overtimeHourlyRate ?? 0),
@@ -193,8 +204,15 @@ export default function EmployeesScreen() {
         departmentId: editForm.departmentId,
         designationId: editForm.designationId,
         status: editForm.status,
-        workLocation: editForm.workLocation.trim() || 'MIDC Chakan Plant',
-        personal: { personalMobile: editForm.personalMobile.trim() },
+        workLocation: editForm.workLocation.trim() || 'Nighoje-Kuruli Plant, Pune',
+        timezone: 'Asia/Kolkata',
+        personal: {
+          personalMobile: editForm.personalMobile.trim(),
+          address: editForm.address.trim(),
+          bloodGroup: editForm.bloodGroup.trim(),
+          emergencyContactName: editForm.emergencyContactName.trim(),
+          emergencyContactPhone: editForm.emergencyContactPhone.trim(),
+        },
         financial: {
           salaryType: editForm.salaryType || 'Monthly',
           baseSalary: Number(editForm.baseSalary) || 0,
@@ -246,13 +264,16 @@ export default function EmployeesScreen() {
       employeeCode: `EMP-${Math.floor(1000 + Math.random() * 9000)}`,
       officialEmail: '',
       personalMobile: '',
-        workLocation: 'MIDC Chakan Plant',
-        salaryType: 'Monthly',
-        baseSalary: '25000',
-        overtimeHourlyRate: '0',
-        roleSlug: 'EMPLOYEE',
-        initialPassword: 'Chemsept@2026',
-      }));
+      address: '',
+      bloodGroup: '',
+      emergencyContactPhone: '',
+      workLocation: 'Nighoje-Kuruli Plant, Pune',
+      salaryType: 'Monthly',
+      baseSalary: '25000',
+      overtimeHourlyRate: '0',
+      roleSlug: 'EMPLOYEE',
+      initialPassword: 'Chemsept@2026',
+    }));
     setAddModalVisible(true);
   };
 
@@ -276,11 +297,15 @@ export default function EmployeesScreen() {
         officialEmail: form.officialEmail.trim().toLowerCase(),
         departmentId: form.departmentId,
         designationId: form.designationId,
-        workLocation: form.workLocation.trim() || 'MIDC Chakan Plant',
+        workLocation: form.workLocation.trim() || 'Nighoje-Kuruli Plant, Pune',
+        timezone: 'Asia/Kolkata',
         roleSlug: form.roleSlug,
         initialPassword: form.initialPassword || 'Chemsept@2026',
         personal: {
           personalMobile: form.personalMobile.trim(),
+          address: form.address.trim(),
+          bloodGroup: form.bloodGroup.trim(),
+          emergencyContactPhone: form.emergencyContactPhone.trim(),
         },
         financial: {
           salaryType: form.salaryType || 'Monthly',
@@ -972,6 +997,36 @@ export default function EmployeesScreen() {
                 keyboardType="phone-pad"
               />
 
+              <Text style={styles.lbl}>Residential Address</Text>
+              <TextInput
+                style={styles.input}
+                value={form.address}
+                onChangeText={(v) => setForm((p) => ({ ...p, address: v }))}
+                placeholder="City / Address"
+              />
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lbl}>Blood Group</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={form.bloodGroup}
+                    onChangeText={(v) => setForm((p) => ({ ...p, bloodGroup: v }))}
+                    placeholder="B+"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lbl}>Emergency Phone</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={form.emergencyContactPhone}
+                    onChangeText={(v) => setForm((p) => ({ ...p, emergencyContactPhone: v }))}
+                    placeholder="+91..."
+                    keyboardType="phone-pad"
+                  />
+                </View>
+              </View>
+
               <Text style={styles.lbl}>Department</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
                 {departments.map((d) => (
@@ -1291,6 +1346,34 @@ export default function EmployeesScreen() {
                     value={editForm.overtimeHourlyRate}
                     onChangeText={(v) => setEditForm((p) => ({ ...p, overtimeHourlyRate: v }))}
                     keyboardType="numeric"
+                  />
+                </View>
+              </View>
+
+              <Text style={styles.lbl}>Address</Text>
+              <TextInput
+                style={styles.input}
+                value={editForm.address}
+                onChangeText={(v) => setEditForm((p) => ({ ...p, address: v }))}
+                placeholder="Residential address..."
+              />
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lbl}>Blood Group</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={editForm.bloodGroup}
+                    onChangeText={(v) => setEditForm((p) => ({ ...p, bloodGroup: v }))}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lbl}>Emergency Phone</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={editForm.emergencyContactPhone}
+                    onChangeText={(v) => setEditForm((p) => ({ ...p, emergencyContactPhone: v }))}
+                    keyboardType="phone-pad"
                   />
                 </View>
               </View>

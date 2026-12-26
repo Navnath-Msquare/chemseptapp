@@ -125,8 +125,16 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateSessionUser = async (updatedUser) => {
+    if (!updatedUser) return;
+    setUser(updatedUser);
+    try {
+      await storage.setItem('user_data', JSON.stringify(buildCompactUser(updatedUser)));
+    } catch {}
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, login, logout, updateSessionUser }}>
       {children}
     </AuthContext.Provider>
   );

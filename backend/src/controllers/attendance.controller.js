@@ -7,7 +7,8 @@ import { Leave } from '../models/Leave.model.js';
 import { User } from '../models/User.model.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { logAudit } from '../services/auditLog.service.js';
-import { compareFaceDescriptors, extractFaceDescriptor } from '../services/faceRecognition.service.js';
+import { compareFaceDescriptors, extractFaceDescriptor, toCompactFaceDataUri } from '../services/faceRecognition.service.js';
+import { ENV } from '../config/env.js';
 
 /**
  * Helper: Computes exact Indian Standard Time (IST / Asia/Kolkata) boundaries
@@ -153,10 +154,14 @@ const verifyAttendanceIdentity = async (req, baseEmp) => {
       };
     }
 
+    const selfieUri = await toCompactFaceDataUri(req.file.path);
+    const persistedPath = selfieUri || toUploadPath(req.file);
+    if (selfieUri) cleanupTempFile(req.file);
+
     return {
       ok: true,
       mode: 'FACE',
-      selfiePath: toUploadPath(req.file),
+      selfiePath: persistedPath,
       faceMatchScore: similarity,
       faceDistance: distance,
       punchSource: req.body?.punchSource === 'Web Portal' ? 'Web Portal' : 'Mobile App',
@@ -165,14 +170,6 @@ const verifyAttendanceIdentity = async (req, baseEmp) => {
 
   // 2. HR-Authorized Device Biometric Verification
   if (req.body?.verificationMethod === 'Device Biometric') {
-    if (!empWithSecrets?.biometricDeviceId) {
-      return {
-        ok: false,
-        status: 403,
-        message: 'Biometric device is not registered by HR yet. Ask HR to authorize Biometric registration first.',
-      };
-    }
-
     const biometricVerified = req.body?.biometricVerified === true || req.body?.biometricVerified === 'true';
     if (!biometricVerified) {
       return {
@@ -182,7 +179,31 @@ const verifyAttendanceIdentity = async (req, baseEmp) => {
       };
     }
 
-    if (!req.body?.biometricDeviceId || req.body.biometricDeviceId !== empWithSecrets.biometricDeviceId) {
+    if (!req.body?.biometricDeviceId) {
+      return {
+        ok: false,
+        status: 400,
+        message: 'Biometric device identifier is required.',
+      };
+    }
+
+    // Seamless 1-tap bind if HR authorized biometricSetupAllowed and not yet bound
+    if (!empWithSecrets?.biometricDeviceId) {
+      if (empWithSecrets?.biometricSetupAllowed) {
+        empWithSecrets.biometricDeviceId = String(req.body.biometricDeviceId);
+        empWithSecrets.biometricSetupAllowed = false;
+        empWithSecrets.biometricEnrolledAt = new Date();
+        await empWithSecrets.save();
+      } else {
+        return {
+          ok: false,
+          status: 403,
+          message: 'Biometric device is not authorized by HR yet. Ask HR to authorize Biometric setup first.',
+        };
+      }
+    }
+
+    if (req.body.biometricDeviceId !== empWithSecrets.biometricDeviceId) {
       await logAudit({
         companyId: req.user.companyId,
         userId: req.user.id,
@@ -474,7 +495,7 @@ export const pad2 = (n) => String(n).padStart(2, '0');
 
 export const toIstDateString = (d) => {
   if (!d) return null;
-  return new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  return new Date(d).toLocaleDateString('en-CA', { timeZone: ENV.COMPANY_TIMEZONE || 'Asia/Kolkata' });
 };
 
 export const isExecutiveOrHrUser = (user) => {

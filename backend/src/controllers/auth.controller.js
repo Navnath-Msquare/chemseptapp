@@ -1,9 +1,12 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { User } from '../models/User.model.js';
-import { ENV } from '../config/env.js';
+import { Employee } from '../models/Employee.model.js';
+import { ENV, normalizeIndiaTimezone } from '../config/env.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { logAudit } from '../services/auditLog.service.js';
+import { resolveEmployeeForUser } from './attendance.controller.js';
+import { toCompactFaceDataUri } from '../services/faceRecognition.service.js';
 
 export const login = async (req, res) => {
   try {
@@ -225,41 +228,178 @@ export const resetPassword = async (req, res) => {
   }
 };
 
+const formatAuthUserResponse = (user, emp) => {
+  let roleSlug = user.roleSlug || user.roleId?.slug || 'EMPLOYEE';
+  if (user.roleName === 'Super Admin' || user.roleName === 'OWNER') roleSlug = 'OWNER';
+  else if (user.roleName === 'Admin' || user.roleName === 'MANAGER') roleSlug = 'MANAGER';
+  else if (user.roleName === 'HR Manager' || user.roleName === 'HR_ADMIN') roleSlug = 'HR_ADMIN';
+
+  const profilePicture = user.profilePicture || emp?.profilePhoto || null;
+  const empObj = emp?.toObject ? emp.toObject() : emp;
+  if (empObj) {
+    delete empObj.faceDescriptor;
+    delete empObj.biometricDeviceId;
+  }
+
+  return {
+    id: user._id,
+    userId: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.roleName,
+    roleSlug,
+    isOwner: user.isOwner || roleSlug === 'OWNER',
+    mustChangePassword: user.mustChangePassword || false,
+    companyId: user.companyId,
+    employeeId: empObj || user.employeeId,
+    profilePicture,
+    profilePhoto: profilePicture,
+    timezone: normalizeIndiaTimezone(empObj?.timezone || ENV.COMPANY_TIMEZONE),
+    faceEnrolled: Boolean(emp?.faceReferencePhoto),
+    biometricEnrolled: Boolean(emp?.biometricEnrolledAt),
+    biometricSetupAllowed: Boolean(emp?.biometricSetupAllowed),
+    permissions: user.roleId?.permissions || [],
+  };
+};
+
 export const getMe = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id)
-      .populate('roleId')
-      .populate({
-        path: 'employeeId',
-        populate: [{ path: 'departmentId', select: 'name code' }, { path: 'designationId', select: 'title' }],
-      });
-
+    const user = await User.findById(req.user.id).populate('roleId');
     if (!user) {
       return ApiResponse.error(res, 'User profile not found', [], 404);
     }
 
-    let roleSlug = user.roleSlug || user.roleId?.slug || 'EMPLOYEE';
-    if (user.roleName === 'Super Admin' || user.roleName === 'OWNER') roleSlug = 'OWNER';
-    else if (user.roleName === 'Admin' || user.roleName === 'MANAGER') roleSlug = 'MANAGER';
-    else if (user.roleName === 'HR Manager' || user.roleName === 'HR_ADMIN') roleSlug = 'HR_ADMIN';
-
-    const profilePicture = user.profilePicture || user.employeeId?.profilePhoto || null;
-
-    return ApiResponse.success(res, 'User profile fetched', {
+    const baseEmp = await resolveEmployeeForUser({
       id: user._id,
-      userId: user._id,
-      name: user.name,
-      email: user.email,
-      role: user.roleName,
-      roleSlug,
-      isOwner: user.isOwner || roleSlug === 'OWNER',
-      mustChangePassword: user.mustChangePassword || false,
+      _id: user._id,
       companyId: user.companyId,
       employeeId: user.employeeId,
-      profilePicture,
-      profilePhoto: profilePicture,
-      permissions: user.roleId?.permissions || [],
+      name: user.name,
+      email: user.email,
     });
+    const emp = await Employee.findById(baseEmp._id)
+      .select('+financial.bankName +financial.accountNumber +financial.ifscCode +financial.baseSalary +financial.overtimeHourlyRate')
+      .populate('departmentId', 'name code')
+      .populate('designationId', 'title');
+
+    return ApiResponse.success(res, 'User profile fetched', formatAuthUserResponse(user, emp));
+  } catch (error) {
+    return ApiResponse.error(res, error.message, [], 500);
+  }
+};
+
+/**
+ * Self-service profile update for ANY logged-in user (Employee, HR, Manager, Owner).
+ * Persists updates cleanly across both User and Employee schemas in MongoDB.
+ */
+export const updateMyProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('+password').populate('roleId');
+    if (!user) {
+      return ApiResponse.error(res, 'User not found', [], 404);
+    }
+
+    const baseEmp = await resolveEmployeeForUser({
+      id: user._id,
+      _id: user._id,
+      companyId: user.companyId,
+      employeeId: user.employeeId,
+      name: user.name,
+      email: user.email,
+    });
+
+    const emp = await Employee.findById(baseEmp._id).select(
+      '+financial.bankName +financial.accountNumber +financial.ifscCode +financial.baseSalary +financial.overtimeHourlyRate'
+    );
+
+    const {
+      firstName,
+      lastName,
+      displayName,
+      name,
+      workLocation,
+      timezone,
+      profilePhoto,
+      personal,
+      financial,
+      newPassword,
+    } = req.body || {};
+
+    const resolvedName = (displayName || name || `${firstName || ''} ${lastName || ''}`.trim()).trim();
+    if (resolvedName) {
+      user.name = resolvedName;
+      emp.displayName = resolvedName;
+      const parts = resolvedName.split(/\s+/);
+      emp.firstName = firstName?.trim() || parts[0] || emp.firstName;
+      emp.lastName = lastName?.trim() || (parts.slice(1).join(' ') || emp.lastName);
+    } else {
+      if (firstName?.trim()) emp.firstName = firstName.trim();
+      if (lastName?.trim()) emp.lastName = lastName.trim();
+    }
+
+    if (workLocation !== undefined) {
+      emp.workLocation = String(workLocation).trim() || emp.workLocation;
+    }
+    if (timezone !== undefined) {
+      emp.timezone = normalizeIndiaTimezone(timezone);
+    }
+
+    if (personal && typeof personal === 'object') {
+      const existingPersonal = emp.personal?.toObject?.() || emp.personal || {};
+      const allowedPersonal = {};
+      for (const k of ['personalMobile', 'emergencyContactName', 'emergencyContactPhone', 'bloodGroup', 'address', 'gender', 'dob']) {
+        if (personal[k] !== undefined) {
+          allowedPersonal[k] = personal[k] === '' && k === 'dob' ? null : personal[k];
+        }
+      }
+      emp.personal = { ...existingPersonal, ...allowedPersonal };
+    }
+
+    if (financial && typeof financial === 'object') {
+      const existingFin = emp.financial?.toObject?.() || emp.financial || {};
+      const allowedFin = {};
+      for (const k of ['bankName', 'accountNumber', 'ifscCode']) {
+        if (financial[k] !== undefined) {
+          allowedFin[k] = financial[k];
+        }
+      }
+      emp.financial = { ...existingFin, ...allowedFin };
+    }
+
+    if (profilePhoto && typeof profilePhoto === 'string') {
+      const compactUri = (await toCompactFaceDataUri(profilePhoto)) || profilePhoto;
+      emp.profilePhoto = compactUri;
+      emp.profilePicture = compactUri;
+      user.profilePicture = compactUri;
+    }
+
+    if (newPassword) {
+      if (String(newPassword).length < 6) {
+        return ApiResponse.error(res, 'New password must be at least 6 characters long.', [], 400);
+      }
+      user.password = String(newPassword);
+      user.mustChangePassword = false;
+    }
+
+    await Promise.all([user.save(), emp.save()]);
+
+    const updatedEmp = await Employee.findById(emp._id)
+      .select('+financial.bankName +financial.accountNumber +financial.ifscCode +financial.baseSalary +financial.overtimeHourlyRate')
+      .populate('departmentId', 'name code')
+      .populate('designationId', 'title');
+
+    await logAudit({
+      companyId: user.companyId,
+      userId: user._id,
+      userName: user.name,
+      action: 'UPDATE',
+      module: 'auth',
+      recordId: emp._id,
+      newValue: { displayName: emp.displayName, personalMobile: emp.personal?.personalMobile, timezone: emp.timezone },
+      req,
+    });
+
+    return ApiResponse.success(res, 'Your profile has been updated in MongoDB!', formatAuthUserResponse(user, updatedEmp));
   } catch (error) {
     return ApiResponse.error(res, error.message, [], 500);
   }

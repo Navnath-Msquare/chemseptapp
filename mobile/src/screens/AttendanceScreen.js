@@ -305,7 +305,7 @@ export default function AttendanceScreen({ route }) {
     if (!hasHardware || !isEnrolled) {
       Alert.alert(
         'Biometric Unavailable',
-        'No Fingerprint / Face ID is configured on this device.'
+        'No Fingerprint / Face ID or device lock is configured on this device.'
       );
       return false;
     }
@@ -313,7 +313,7 @@ export default function AttendanceScreen({ route }) {
     const authResult = await LocalAuthentication.authenticateAsync({
       promptMessage,
       cancelLabel: 'Cancel',
-      disableDeviceFallback: true,
+      disableDeviceFallback: false,
     });
 
     if (!authResult.success) {
@@ -357,12 +357,10 @@ export default function AttendanceScreen({ route }) {
 
   const handleBiometricPunch = async () => {
     if (isShiftCompleted) return;
-    if (!biometricEnrolled) {
+    if (!biometricEnrolled && !biometricSetupAllowed) {
       Alert.alert(
         'Biometric Not Registered',
-        biometricSetupAllowed
-          ? 'HR has authorized your biometric setup. Tap "Bind Biometric" above first.'
-          : 'Biometric is not authorized by HR yet. Please ask HR to enable Biometric enrollment.'
+        'Biometric is not authorized by HR yet. Please ask HR to enable Biometric enrollment in Staff Directory.'
       );
       return;
     }
@@ -380,7 +378,7 @@ export default function AttendanceScreen({ route }) {
         verificationMethod: 'Device Biometric',
         biometricVerified: true,
         biometricDeviceId,
-        location: 'MIDC Chakan Industrial Plant (Device Biometric)',
+        location: 'Nighoje-Kuruli Plant, Pune (Device Biometric)',
       });
       if (res.data?.success) {
         Alert.alert('Biometric Attendance Verified', res.data.message);
@@ -399,7 +397,8 @@ export default function AttendanceScreen({ route }) {
   };
 
   const formatTime = (date) =>
-    date.toLocaleTimeString('en-US', {
+    date.toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata',
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
@@ -407,7 +406,8 @@ export default function AttendanceScreen({ route }) {
     });
 
   const formatDate = (date) =>
-    date.toLocaleDateString('en-US', {
+    date.toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
       weekday: 'long',
       year: 'numeric',
       month: 'long',
@@ -783,7 +783,7 @@ export default function AttendanceScreen({ route }) {
         <Text style={styles.timeText}>{formatTime(currentTime)}</Text>
         <View style={styles.locationPill}>
           <Ionicons name="scan" size={14} color="#38bdf8" />
-          <Text style={styles.locationText}>India Time • MIDC Chakan Plant</Text>
+          <Text style={styles.locationText}>India / Mumbai Time (IST • Asia/Kolkata)</Text>
         </View>
 
         <TouchableOpacity
@@ -832,14 +832,20 @@ export default function AttendanceScreen({ route }) {
           <TouchableOpacity
             style={[
               styles.bioSecondaryBtn,
-              !biometricEnrolled && { opacity: 0.6 },
+              !biometricEnrolled && !biometricSetupAllowed && { opacity: 0.6 },
             ]}
             onPress={handleBiometricPunch}
             disabled={loading}
           >
             <Ionicons name="finger-print" size={18} color="#38bdf8" />
             <Text style={styles.bioSecondaryText}>
-              {isCheckedIn ? 'Biometric Punch OUT' : 'Biometric Punch IN'}
+              {biometricSetupAllowed && !biometricEnrolled
+                ? isCheckedIn
+                  ? 'Bind & Biometric Punch OUT'
+                  : 'Bind & Biometric Punch IN'
+                : isCheckedIn
+                  ? 'Biometric Punch OUT'
+                  : 'Biometric Punch IN'}
             </Text>
           </TouchableOpacity>
         )}
@@ -1163,7 +1169,10 @@ export default function AttendanceScreen({ route }) {
               <View style={styles.camConfirmRow}>
                 <TouchableOpacity
                   style={styles.retakeBtn}
-                  onPress={() => setCapturedPhoto(null)}
+                  onPress={() => {
+                    setCameraReady(false);
+                    setCapturedPhoto(null);
+                  }}
                   disabled={loading}
                 >
                   <Ionicons name="refresh" size={18} color="#ffffff" />

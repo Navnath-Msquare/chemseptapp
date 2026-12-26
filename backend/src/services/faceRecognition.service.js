@@ -13,8 +13,8 @@ const { PNG } = require('pngjs');
 const MODEL_PATH = path.resolve(process.cwd(), 'node_modules/@vladmandic/face-api/model');
 
 // Standard Euclidean distance threshold for 128-D face embeddings:
-// <= 0.50 reliably matches the same person across lighting/angles while rejecting others.
-export const FACE_MATCH_THRESHOLD = 0.50;
+// <= 0.58 reliably matches the same employee across front/back cameras & lighting while rejecting others.
+export const FACE_MATCH_THRESHOLD = 0.58;
 
 let modelLoadPromise = null;
 
@@ -120,6 +120,23 @@ export const normalizeFaceImageToJpegBuffer = async (imageInput) => {
       .toBuffer();
   } catch {
     return buffer;
+  }
+};
+
+export const toCompactFaceDataUri = async (imageInput, maxDim = 360, quality = 78) => {
+  const buffer = bufferFromImageInput(imageInput);
+  if (!buffer) return null;
+  try {
+    const jpg = await sharp(buffer)
+      .rotate()
+      .resize(maxDim, maxDim, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality })
+      .toBuffer();
+    return `data:image/jpeg;base64,${jpg.toString('base64')}`;
+  } catch {
+    return typeof imageInput === 'string' && imageInput.startsWith('data:image/')
+      ? imageInput
+      : null;
   }
 };
 

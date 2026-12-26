@@ -115,10 +115,17 @@ export default function EmployeeManagement() {
     displayName: '',
     officialEmail: '',
     personalMobile: '',
+    address: '',
+    bloodGroup: '',
+    emergencyContactName: '',
+    emergencyContactPhone: '',
+    bankName: '',
+    accountNumber: '',
+    ifscCode: '',
     departmentId: '',
     designationId: '',
     joiningDate: new Date().toISOString().split('T')[0],
-    workLocation: 'MIDC Chakan Plant',
+    workLocation: 'Nighoje-Kuruli Plant, Pune',
     employmentType: 'Full-Time',
     salaryType: 'Monthly',
     baseSalary: 25000,
@@ -140,6 +147,13 @@ export default function EmployeeManagement() {
     displayName: '',
     officialEmail: '',
     personalMobile: '',
+    address: '',
+    bloodGroup: '',
+    emergencyContactName: '',
+    emergencyContactPhone: '',
+    bankName: '',
+    accountNumber: '',
+    ifscCode: '',
     departmentId: '',
     designationId: '',
     status: 'Active',
@@ -339,10 +353,17 @@ export default function EmployeeManagement() {
       displayName: emp.displayName || '',
       officialEmail: emp.officialEmail || '',
       personalMobile: emp.personal?.personalMobile || '',
+      address: emp.personal?.address || '',
+      bloodGroup: emp.personal?.bloodGroup || '',
+      emergencyContactName: emp.personal?.emergencyContactName || '',
+      emergencyContactPhone: emp.personal?.emergencyContactPhone || '',
+      bankName: emp.financial?.bankName || '',
+      accountNumber: emp.financial?.accountNumber || '',
+      ifscCode: emp.financial?.ifscCode || '',
       departmentId: emp.departmentId?._id || emp.departmentId || '',
       designationId: emp.designationId?._id || emp.designationId || '',
       status: emp.status || 'Active',
-      workLocation: emp.workLocation || 'MIDC Chakan Plant',
+      workLocation: emp.workLocation || 'Nighoje-Kuruli Plant, Pune',
       salaryType: emp.financial?.salaryType || 'Monthly',
       baseSalary: emp.financial?.baseSalary ?? 25000,
       overtimeHourlyRate: emp.financial?.overtimeHourlyRate ?? 0,
@@ -361,15 +382,23 @@ export default function EmployeeManagement() {
         designationId: editFormData.designationId,
         status: editFormData.status,
         workLocation: editFormData.workLocation,
+        timezone: 'Asia/Kolkata',
         profilePhoto: editFormData.profilePhoto,
         profilePicture: editFormData.profilePhoto,
         personal: {
           personalMobile: editFormData.personalMobile,
+          address: editFormData.address,
+          bloodGroup: editFormData.bloodGroup,
+          emergencyContactName: editFormData.emergencyContactName,
+          emergencyContactPhone: editFormData.emergencyContactPhone,
         },
         financial: {
           salaryType: editFormData.salaryType || 'Monthly',
           baseSalary: Number(editFormData.baseSalary) || 0,
           overtimeHourlyRate: Number(editFormData.overtimeHourlyRate) || 0,
+          bankName: editFormData.bankName,
+          accountNumber: editFormData.accountNumber,
+          ifscCode: editFormData.ifscCode,
         },
       };
 
@@ -458,12 +487,20 @@ export default function EmployeeManagement() {
         profilePicture: formData.profilePhoto,
         personal: {
           personalMobile: formData.personalMobile,
+          address: formData.address,
+          bloodGroup: formData.bloodGroup,
+          emergencyContactName: formData.emergencyContactName,
+          emergencyContactPhone: formData.emergencyContactPhone,
         },
         financial: {
           salaryType: formData.salaryType || 'Monthly',
           baseSalary: Number(formData.baseSalary) || 0,
           overtimeHourlyRate: Number(formData.overtimeHourlyRate) || 0,
+          bankName: formData.bankName,
+          accountNumber: formData.accountNumber,
+          ifscCode: formData.ifscCode,
         },
+        timezone: 'Asia/Kolkata',
       };
 
       const res = await api.post('/employees', payload);
@@ -493,10 +530,17 @@ export default function EmployeeManagement() {
           displayName: '',
           officialEmail: '',
           personalMobile: '',
+          address: '',
+          bloodGroup: '',
+          emergencyContactName: '',
+          emergencyContactPhone: '',
+          bankName: '',
+          accountNumber: '',
+          ifscCode: '',
           departmentId: departments[0]?._id || '',
           designationId: designations[0]?._id || '',
           joiningDate: new Date().toISOString().split('T')[0],
-          workLocation: 'MIDC Chakan Plant',
+          workLocation: 'Nighoje-Kuruli Plant, Pune',
           employmentType: 'Full-Time',
           salaryType: 'Monthly',
           baseSalary: 25000,
@@ -839,6 +883,27 @@ export default function EmployeeManagement() {
                     {selectedEmployee.status}
                   </span>
                 </div>
+                <div>
+                  <p className="text-gray-400 font-semibold uppercase text-[10px]">Blood Group</p>
+                  <p className="font-medium text-gray-700 mt-0.5">{selectedEmployee.personal?.bloodGroup || '—'}</p>
+                </div>
+                <div className="col-span-2">
+                  <p className="text-gray-400 font-semibold uppercase text-[10px]">Residential Address</p>
+                  <p className="font-medium text-gray-700 mt-0.5">{selectedEmployee.personal?.address || 'Not provided'}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 font-semibold uppercase text-[10px]">Emergency Contact</p>
+                  <p className="font-medium text-gray-700 mt-0.5">
+                    {selectedEmployee.personal?.emergencyContactName || '—'}{' '}
+                    {selectedEmployee.personal?.emergencyContactPhone ? `(${selectedEmployee.personal.emergencyContactPhone})` : ''}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-gray-400 font-semibold uppercase text-[10px]">Bank Details</p>
+                  <p className="font-medium text-gray-700 mt-0.5">
+                    {selectedEmployee.financial?.bankName ? `${selectedEmployee.financial.bankName} • ${selectedEmployee.financial.accountNumber || ''}` : 'Not added'}
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -1035,6 +1100,74 @@ export default function EmployeeManagement() {
                     value={editFormData.overtimeHourlyRate}
                     onChange={(e) => setEditFormData({ ...editFormData, overtimeHourlyRate: e.target.value })}
                     className="w-full text-xs p-2 border rounded-xl bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Address</label>
+                  <input
+                    type="text"
+                    value={editFormData.address}
+                    onChange={(e) => setEditFormData({ ...editFormData, address: e.target.value })}
+                    placeholder="Residential address..."
+                    className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Blood Group</label>
+                  <input
+                    type="text"
+                    value={editFormData.bloodGroup}
+                    onChange={(e) => setEditFormData({ ...editFormData, bloodGroup: e.target.value })}
+                    placeholder="e.g. O+"
+                    className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Emergency Contact Name</label>
+                  <input
+                    type="text"
+                    value={editFormData.emergencyContactName}
+                    onChange={(e) => setEditFormData({ ...editFormData, emergencyContactName: e.target.value })}
+                    className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Emergency Phone</label>
+                  <input
+                    type="text"
+                    value={editFormData.emergencyContactPhone}
+                    onChange={(e) => setEditFormData({ ...editFormData, emergencyContactPhone: e.target.value })}
+                    className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Bank Name</label>
+                  <input
+                    type="text"
+                    value={editFormData.bankName}
+                    onChange={(e) => setEditFormData({ ...editFormData, bankName: e.target.value })}
+                    className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Account No</label>
+                  <input
+                    type="text"
+                    value={editFormData.accountNumber}
+                    onChange={(e) => setEditFormData({ ...editFormData, accountNumber: e.target.value })}
+                    className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">IFSC Code</label>
+                  <input
+                    type="text"
+                    value={editFormData.ifscCode}
+                    onChange={(e) => setEditFormData({ ...editFormData, ifscCode: e.target.value })}
+                    className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
                   />
                 </div>
               </div>
@@ -1254,6 +1387,39 @@ export default function EmployeeManagement() {
                     value={formData.overtimeHourlyRate}
                     onChange={(e) => setFormData({ ...formData, overtimeHourlyRate: e.target.value })}
                     className="w-full text-xs p-2 border rounded-xl bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Address</label>
+                  <input
+                    type="text"
+                    placeholder="Residential address..."
+                    value={formData.address}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Blood Group</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. B+"
+                    value={formData.bloodGroup}
+                    onChange={(e) => setFormData({ ...formData, bloodGroup: e.target.value })}
+                    className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Emergency Phone</label>
+                  <input
+                    type="text"
+                    placeholder="+91..."
+                    value={formData.emergencyContactPhone}
+                    onChange={(e) => setFormData({ ...formData, emergencyContactPhone: e.target.value })}
+                    className="w-full text-xs p-2.5 border rounded-xl bg-gray-50 focus:bg-white"
                   />
                 </div>
               </div>

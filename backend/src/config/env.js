@@ -1,6 +1,20 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
+export const normalizeIndiaTimezone = (tz) => {
+  const raw = String(tz || '').trim();
+  const lower = raw.toLowerCase();
+  if (!raw || lower === 'india' || lower === 'ist' || lower === 'asia/mumbai' || lower === 'mumbai' || lower === 'asia/calcutta') {
+    return 'Asia/Kolkata';
+  }
+  try {
+    new Intl.DateTimeFormat('en-IN', { timeZone: raw }).format(new Date());
+    return raw;
+  } catch {
+    return 'Asia/Kolkata';
+  }
+};
+
 export const ENV = {
   PORT: process.env.PORT || 5000,
   NODE_ENV: process.env.NODE_ENV || 'development',
@@ -10,7 +24,7 @@ export const ENV = {
   JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '8h',
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
-  COMPANY_TIMEZONE: process.env.COMPANY_TIMEZONE || 'Asia/Kolkata',
+  COMPANY_TIMEZONE: normalizeIndiaTimezone(process.env.COMPANY_TIMEZONE),
 
   // 1. OWNER
   OWNER_NAME: process.env.OWNER_NAME || 'Prakash Bandgar',

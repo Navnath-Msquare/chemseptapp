@@ -43,6 +43,7 @@ router.post('/auth/refresh-token', authCtrl.refreshToken);
 router.post('/auth/forgot-password', authCtrl.forgotPassword);
 router.post('/auth/reset-password', authCtrl.resetPassword);
 router.get('/auth/me', authenticateUser, authCtrl.getMe);
+router.put('/auth/me', authenticateUser, authCtrl.updateMyProfile);
 
 // ============================================================================
 // 2. SEPARATE ROLE-BASED DASHBOARD APIS
@@ -115,6 +116,7 @@ router.put('/company/profile', authenticateUser, checkPermission('company', 'edi
 // 8. EMPLOYEE MANAGEMENT (Anti-IDOR & Privacy protected)
 // ============================================================================
 router.get('/employees', authenticateUser, authorizeRolesOrPermission(['OWNER', 'MANAGER', 'HR_ADMIN'], 'employee', 'view'), empCtrl.getEmployees);
+router.put('/employees/me', authenticateUser, authCtrl.updateMyProfile);
 router.get('/employees/:id', authenticateUser, authorizeRolesOrPermission(['OWNER', 'MANAGER', 'HR_ADMIN'], 'employee', 'view'), empCtrl.getEmployeeById);
 router.post('/employees', authenticateUser, checkPermission('employee', 'create'), empCtrl.createEmployee);
 router.put('/employees/:id', authenticateUser, checkPermission('employee', 'edit'), empCtrl.updateEmployee);
