@@ -30,21 +30,24 @@ const storage = multer.diskStorage({
     }
   },
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const cleanBase = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const ext = path.extname(file.originalname || '').toLowerCase() || (file.mimetype?.startsWith('image/') ? '.jpg' : '');
+    const cleanBase = path.basename(file.originalname || 'upload', ext).replace(/[^a-zA-Z0-9_-]/g, '_') || 'upload';
     const uniqueName = `${cleanBase}-${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`;
     cb(null, uniqueName);
   },
 });
 
 const fileFilter = (req, file, cb) => {
-  const allowedExtensions = ['.pdf', '.jpg', '.jpeg', '.png'];
-  const ext = path.extname(file.originalname).toLowerCase();
-  
-  if (allowedExtensions.includes(ext)) {
+  const allowedExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.jfif', '.bmp', '.gif', '.heic', '.heif', '.avif'];
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  const isImageMime = Boolean(file.mimetype && file.mimetype.toLowerCase().startsWith('image/'));
+
+  if (allowedExtensions.includes(ext) || isImageMime) {
     cb(null, true);
   } else {
-    cb(new Error(`Invalid file type: ${ext}. Only PDF, JPG, JPEG, and PNG formats are permitted.`));
+    const err = new Error(`Unsupported file format (${ext || file.mimetype || 'unknown'}). Please upload JPG, PNG, WEBP, or PDF.`);
+    err.statusCode = 400;
+    cb(err);
   }
 };
 

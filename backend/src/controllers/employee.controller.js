@@ -6,7 +6,7 @@ import { Role } from '../models/Role.model.js';
 import { ENV } from '../config/env.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { logAudit } from '../services/auditLog.service.js';
-import { bufferFromImageInput, extractFaceDescriptor } from '../services/faceRecognition.service.js';
+import { bufferFromImageInput, extractFaceDescriptor, normalizeFaceImageToJpegBuffer } from '../services/faceRecognition.service.js';
 
 const saveFaceBufferToUploads = (buffer, employeeCode = 'EMP') => {
   const facesDir = path.join('uploads', 'faces');
@@ -99,6 +99,7 @@ export const createEmployee = async (req, res) => {
     let faceReferencePhoto = null;
     let faceEnrolledAt = null;
     let faceEnrolledBy = null;
+    let faceWarning = null;
 
     if (photoUrl) {
       try {
@@ -107,12 +108,13 @@ export const createEmployee = async (req, res) => {
         if (req.file) {
           faceReferencePhoto = `/uploads/faces/${req.file.filename}`;
         } else {
-          const buf = bufferFromImageInput(photoUrl);
+          const buf = (await normalizeFaceImageToJpegBuffer(photoUrl)) || bufferFromImageInput(photoUrl);
           faceReferencePhoto = buf ? saveFaceBufferToUploads(buf, req.body.employeeCode || 'EMP') : photoUrl;
         }
         faceEnrolledAt = new Date();
         faceEnrolledBy = req.user.id;
       } catch (faceErr) {
+        faceWarning = faceErr.message;
         // If HR explicitly flagged this as Face ID, reject invalid photo; otherwise keep profile photo without Face ID
         if (req.body.requireFaceEnrollment) {
           return ApiResponse.error(res, faceErr.message, [], 400);
@@ -180,6 +182,8 @@ export const createEmployee = async (req, res) => {
 
     return ApiResponse.success(res, 'Employee created and login credentials generated successfully', {
       employee: newEmployee,
+      faceEnrolled: Boolean(faceDescriptor),
+      ...(faceWarning ? { faceWarning } : {}),
       loginCredentials: {
         email: officialEmail,
         password: tempPassword,
@@ -327,7 +331,10 @@ export const enrollEmployeeFace = async (req, res) => {
 
     const savedFacePath = req.file
       ? `/${req.file.path.replace(/\\/g, '/')}`
-      : saveFaceBufferToUploads(bufferFromImageInput(imageInput), employee.employeeCode);
+      : saveFaceBufferToUploads(
+          (await normalizeFaceImageToJpegBuffer(imageInput)) || bufferFromImageInput(imageInput),
+          employee.employeeCode
+        );
 
     employee.faceReferencePhoto = savedFacePath;
     employee.faceDescriptor = descriptor;

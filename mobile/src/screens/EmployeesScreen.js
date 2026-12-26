@@ -846,7 +846,11 @@ export default function EmployeesScreen() {
                   </Text>
                   <TouchableOpacity
                     style={styles.primaryActionBtn}
-                    onPress={() => openHrFaceCamera(selectedEmp)}
+                    onPress={() => {
+                      const target = selectedEmp;
+                      setSelectedEmp(null);
+                      setTimeout(() => openHrFaceCamera(target), 220);
+                    }}
                     disabled={actionLoading}
                   >
                     <Ionicons name="camera" size={16} color="#ffffff" />
@@ -1119,7 +1123,7 @@ export default function EmployeesScreen() {
                   onPress={() => {
                     const target = createdCreds.employee;
                     setCreatedCreds(null);
-                    openHrFaceCamera(target);
+                    setTimeout(() => openHrFaceCamera(target), 220);
                   }}
                 >
                   <Ionicons name="camera" size={16} color="#ffffff" />
@@ -1371,7 +1375,10 @@ export default function EmployeesScreen() {
               <View style={{ flexDirection: 'row', gap: 12, width: '100%' }}>
                 <TouchableOpacity
                   style={styles.retakeBtn}
-                  onPress={() => setCapturedPhoto(null)}
+                  onPress={() => {
+                    setCameraReady(false);
+                    setCapturedPhoto(null);
+                  }}
                   disabled={actionLoading}
                 >
                   <Text style={styles.retakeText}>Retake</Text>

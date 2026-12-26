@@ -1,6 +1,7 @@
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
+import sharp from 'sharp';
 
 const require = createRequire(import.meta.url);
 const tf = require('@tensorflow/tfjs');
@@ -40,47 +41,86 @@ const isPngBuffer = (buf) =>
   buf[2] === 0x4e &&
   buf[3] === 0x47;
 
-const decodeImageBufferToTensor = (buffer) => {
-  let width;
-  let height;
-  let rgbaData;
+const decodeImageBufferToTensor = async (buffer) => {
+  try {
+    // sharp auto-rotates EXIF phone orientation and supports JPEG (incl. CMYK), PNG, WebP, AVIF, GIF, TIFF
+    const { data, info } = await sharp(buffer)
+      .rotate()
+      .resize(640, 640, { fit: 'inside', withoutEnlargement: true })
+      .toColorspace('srgb')
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
 
-  if (isPngBuffer(buffer)) {
-    const parsed = PNG.sync.read(buffer);
-    width = parsed.width;
-    height = parsed.height;
-    rgbaData = parsed.data;
-  } else {
-    const decoded = jpeg.decode(buffer, { useTArray: true, formatAsRGBA: true });
-    width = decoded.width;
-    height = decoded.height;
-    rgbaData = decoded.data;
+    const rgb = new Int32Array(data.length);
+    for (let i = 0; i < data.length; i += 1) {
+      rgb[i] = data[i];
+    }
+    return tf.tensor3d(rgb, [info.height, info.width, 3], 'int32');
+  } catch (sharpErr) {
+    // Fallback to pure JS decoders for standard PNG / RGB JPEG buffers
+    let width;
+    let height;
+    let rgbaData;
+
+    try {
+      if (isPngBuffer(buffer)) {
+        const parsed = PNG.sync.read(buffer);
+        width = parsed.width;
+        height = parsed.height;
+        rgbaData = parsed.data;
+      } else {
+        const decoded = jpeg.decode(buffer, { useTArray: true, formatAsRGBA: true });
+        width = decoded.width;
+        height = decoded.height;
+        rgbaData = decoded.data;
+      }
+    } catch (decodeErr) {
+      const err = new Error(
+        'Unsupported or corrupted image format. Please capture or upload a clear JPG, PNG, or WEBP photo.'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const pixelCount = width * height;
+    const rgb = new Int32Array(pixelCount * 3);
+    for (let i = 0, j = 0; i < pixelCount; i += 1, j += 4) {
+      rgb[i * 3] = rgbaData[j];
+      rgb[i * 3 + 1] = rgbaData[j + 1];
+      rgb[i * 3 + 2] = rgbaData[j + 2];
+    }
+
+    let tensor = tf.tensor3d(rgb, [height, width, 3], 'int32');
+
+    const maxDim = 640;
+    if (width > maxDim || height > maxDim) {
+      const scale = maxDim / Math.max(width, height);
+      const newH = Math.max(1, Math.round(height * scale));
+      const newW = Math.max(1, Math.round(width * scale));
+      const resized = tf.tidy(() =>
+        tf.image.resizeBilinear(tensor.toFloat(), [newH, newW]).toInt()
+      );
+      tensor.dispose();
+      tensor = resized;
+    }
+
+    return tensor;
   }
+};
 
-  const pixelCount = width * height;
-  const rgb = new Int32Array(pixelCount * 3);
-  for (let i = 0, j = 0; i < pixelCount; i += 1, j += 4) {
-    rgb[i * 3] = rgbaData[j];
-    rgb[i * 3 + 1] = rgbaData[j + 1];
-    rgb[i * 3 + 2] = rgbaData[j + 2];
+export const normalizeFaceImageToJpegBuffer = async (imageInput) => {
+  const buffer = bufferFromImageInput(imageInput);
+  if (!buffer) return null;
+  try {
+    return await sharp(buffer)
+      .rotate()
+      .resize(720, 720, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+  } catch {
+    return buffer;
   }
-
-  let tensor = tf.tensor3d(rgb, [height, width, 3], 'int32');
-
-  // Downscale large images for fast, consistent inference
-  const maxDim = 640;
-  if (width > maxDim || height > maxDim) {
-    const scale = maxDim / Math.max(width, height);
-    const newH = Math.max(1, Math.round(height * scale));
-    const newW = Math.max(1, Math.round(width * scale));
-    const resized = tf.tidy(() =>
-      tf.image.resizeBilinear(tensor.toFloat(), [newH, newW]).toInt()
-    );
-    tensor.dispose();
-    tensor = resized;
-  }
-
-  return tensor;
 };
 
 export const bufferFromImageInput = (input) => {
@@ -117,9 +157,9 @@ export const extractFaceDescriptor = async (imageInput) => {
 
   let tensor;
   try {
-    tensor = decodeImageBufferToTensor(buffer);
+    tensor = await decodeImageBufferToTensor(buffer);
     const detections = await faceapi
-      .detectAllFaces(tensor, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.45 }))
+      .detectAllFaces(tensor, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.40 }))
       .withFaceLandmarks()
       .withFaceDescriptors();
 

@@ -36,7 +36,44 @@ export default function EmployeeManagement() {
     return `${baseUrl}${photo.startsWith('/') ? '' : '/'}${photo}`;
   };
 
-  const handlePhotoSelect = (e, isEdit = false) => {
+  // Converts browser image files (JPG, PNG, WEBP, HEIC-in-Safari, etc.) to normalized orientation JPEG
+  const normalizeBrowserFileToJpeg = (file) =>
+    new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 960;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round((img.width || 640) * scale));
+          canvas.height = Math.max(1, Math.round((img.height || 480) * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) return reject(new Error('Could not convert image'));
+              const normalizedFile = new File([blob], `emp-photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+              resolve({ file: normalizedFile, dataUrl });
+            },
+            'image/jpeg',
+            0.9
+          );
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(err);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Unsupported image file. Please choose a clear JPG or PNG photo.'));
+      };
+      img.src = url;
+    });
+
+  const handlePhotoSelect = async (e, isEdit = false) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -45,21 +82,30 @@ export default function EmployeeManagement() {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image size must be less than 5MB');
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Image size must be less than 10MB');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result;
+    try {
+      const { dataUrl } = await normalizeBrowserFileToJpeg(file);
       if (isEdit) {
         setEditFormData((prev) => ({ ...prev, profilePhoto: dataUrl }));
       } else {
         setFormData((prev) => ({ ...prev, profilePhoto: dataUrl }));
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const dataUrl = event.target?.result;
+        if (isEdit) {
+          setEditFormData((prev) => ({ ...prev, profilePhoto: dataUrl }));
+        } else {
+          setFormData((prev) => ({ ...prev, profilePhoto: dataUrl }));
+        }
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const [formData, setFormData] = useState({
@@ -168,16 +214,22 @@ export default function EmployeeManagement() {
     setFaceFileToUpload(null);
   };
 
-  const handleFaceFilePick = (e) => {
+  const handleFaceFilePick = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      toast.error('Please select a JPG or PNG image.');
+      toast.error('Please select a valid image file (JPG, PNG, WEBP).');
       return;
     }
     stopWebcam();
-    setFaceFileToUpload(file);
-    setFacePreviewUrl(URL.createObjectURL(file));
+    try {
+      const { file: jpegFile } = await normalizeBrowserFileToJpeg(file);
+      setFaceFileToUpload(jpegFile);
+      setFacePreviewUrl(URL.createObjectURL(jpegFile));
+    } catch {
+      setFaceFileToUpload(file);
+      setFacePreviewUrl(URL.createObjectURL(file));
+    }
   };
 
   const handleSaveOfficialFaceId = async () => {
@@ -417,6 +469,12 @@ export default function EmployeeManagement() {
       const res = await api.post('/employees', payload);
       if (res.data?.success) {
         toast.success(`Employee ${payload.displayName} registered successfully!`);
+        if (res.data.data?.faceWarning) {
+          toast(
+            `Employee created! Face ID pending (${res.data.data.faceWarning}) — you can set Face ID via Shield button.`,
+            { duration: 6000 }
+          );
+        }
         setIsAddModalOpen(false);
 
         // If credentials generated, show modal for HR Admin to copy
@@ -1421,7 +1479,7 @@ export default function EmployeeManagement() {
                           <span>Upload Photo</span>
                           <input
                             type="file"
-                            accept="image/jpeg,image/png,image/jpg"
+                            accept="image/*"
                             onChange={handleFaceFilePick}
                             className="hidden"
                           />
